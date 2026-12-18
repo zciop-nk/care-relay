@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>돌봄 릴레이 — 동의 카드 데모 (프로토타입)</title>
+<style>
+  :root {
+    --ink: #14231f; --ink2: #4c6a5f; --ink3: #8a9791; --paper: #f4efe4; --card: #fffdf8;
+    --line: #dfd7c6; --green: #1f6f5c; --green-soft: #dcefe6; --amber: #8a5a12; --amber-soft: #f6e8cf;
+    --font: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e7e2d6; font-family: var(--font); color: var(--ink); line-height: 1.55; }
+  .page { max-width: 560px; margin: 0 auto; min-height: 100vh; background: var(--paper); padding: 0 0 60px; box-shadow: 0 0 0 1px var(--line); }
+  header { padding: 20px 20px 14px; border-bottom: 1px solid var(--line); background: rgba(244, 239, 228, .94); position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .mark { width: 34px; height: 34px; border-radius: 10px; background: var(--green); color: #f6f2e7; display: grid; place-items: center; font-weight: 800; }
+  .brand h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  .brand small { display: block; font-size: 11.5px; color: var(--ink3); font-weight: 600; }
+  .demo-flag { margin: 14px 20px 0; font-size: 12px; font-weight: 700; color: var(--amber); background: var(--amber-soft); border: 1px solid #e7d1a6; border-radius: 10px; padding: 8px 12px; }
+  main { padding: 14px 20px 0; }
+  .section-title { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); margin: 22px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; box-shadow: 0 10px 26px rgba(20, 35, 31, .06); }
+  .card + .card { margin-top: 10px; }
+  .med { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee7d8; font-size: 14px; }
+  .med:last-child { border-bottom: 0; }
+  .med b { font-weight: 800; }
+  .med span { color: var(--ink2); white-space: nowrap; }
+  .new-tag { font-size: 11px; font-weight: 800; color: var(--green); background: var(--green-soft); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+  .hop { display: grid; gap: 10px; }
+  .btn { width: 100%; min-height: 50px; border-radius: 14px; font-weight: 800; font-size: 15px; border: 1px solid transparent; cursor: pointer; font-family: inherit; padding: 12px 16px; text-align: left; display: flex; align-items: center; gap: 10px; }
+  .btn.primary { background: var(--green); color: #fffdf8; }
+  .btn.outline { background: var(--card); border-color: var(--ink); color: var(--ink); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn .sub { display: block; font-size: 12px; font-weight: 600; opacity: .8; }
+  .btn .grow { flex: 1; }
+  .origin-pill { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: rgba(0,0,0,.08); color: inherit; border-radius: 6px; padding: 3px 7px; }
+  .result { margin-top: 10px; border-radius: 14px; padding: 14px 16px; font-size: 14px; border: 1px solid #bfdccf; background: var(--green-soft); color: #14402f; }
+  .result.deny { background: #f6e8cf; border-color: #e7d1a6; color: #6b4a16; }
+  .result .who { font-size: 12px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; opacity: .8; }
+  .result .reply { margin-top: 4px; font-weight: 600; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
+  .log li { display: flex; justify-content: space-between; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .log code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .log .tag { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+  .tag.once { background: #e9eef6; color: #27466f; }
+  .tag.session { background: var(--green-soft); color: var(--green); }
+  .tag.deny { background: var(--amber-soft); color: var(--amber); }
+  .empty { font-size: 13px; color: var(--ink3); }
+  .foot { padding: 0 20px; margin-top: 26px; font-size: 12px; color: var(--ink3); line-height: 1.6; }
+  .reset { margin-top: 10px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .allowed-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--green); background: var(--green-soft); border-radius: 999px; padding: 4px 10px; margin: 0 6px 6px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <div class="mark">돌</div>
+      <div>
+        <h1>돌봄 릴레이 · 보호자 대시보드</h1>
+        <small>Care Relay — Guardian dashboard · MVP Profile 0.3 consent card demo</small>
+      </div>
+    </div>
+  </header>
+
+  <p class="demo-flag">프로토타입 · 모든 인물과 약 정보는 합성 데이터입니다. 의학적 조언이 아닙니다.</p>
+
+  <main>
+    <div class="section-title">어머니(김순자 · 72, 가상)의 지금 복용약</div>
+    <div class="card">
+      <div class="med"><b>암로디핀 5mg</b><span>아침 1회</span></div>
+      <div class="med"><b>메트포르민 500mg</b><span>아침 · 저녁</span></div>
+      <div class="med"><b>이부프로펜 200mg<span class="new-tag">새 처방</span></b><span>통증 있을 때</span></div>
+    </div>
+
+    <div class="section-title">이웃 사이트에 요청하기 (사이트마다 동의 카드)</div>
+    <div class="hop">
+      <button class="btn primary" id="hop1">
+        <span class="grow">햇살약국에 복약 상호작용 확인 요청<span class="sub">연결 대상: <span class="origin-pill">sunshine-pharmacy.example</span></span></span>
+        <span aria-hidden="true">→</span>
+      </button>
+      <button class="btn outline" id="hop2" disabled>
+        <span class="grow">푸른동네의원에 이부프로펜 처방 확인 요청<span class="sub">연결 대상: <span class="origin-pill">green-clinic.example</span></span></span>
+        <span aria-hidden="true">→</span>
+      </button>
+    </div>
+
+    <div id="results"></div>
+
+    <div class="section-title">이 대화(세션)에서 허용한 사이트</div>
+    <div id="allowed"></div>
+    <div class="section-title">동의 기록</div>
+    <ul class="log" id="log"><li class="empty" style="background:transparent;border:0;padding:0">아직 기록이 없어요.</li></ul>
+    <button class="reset" id="reset">세션 초기화 (허용 기록 지우기)</button>
+  </main>
+
+  <p class="foot">
+    이 카드는 <code>&lt;care-consent-card&gt;</code> 웹 컴포넌트입니다. 각 카드가 다음을 보여줍니다 —
+    연결 대상 <b>origin</b>, <b>목적</b>, 보내는 요청 원문(140자 + 전체 보기), 파트너가 <b>읽는 항목</b>,
+    <b>공유하지 않는 항목</b>. 승인은 그 origin에 한해 이 세션 동안만 기억되며(allow-session), 다른 사이트로 넘어가면
+    다시 동의를 받습니다(per-hop consent).
+  </p>
+</div>
+
+<!-- The consent cards: one per hop, each with its own origin / purpose / reads / request -->
+<care-consent-card
+  id="card1"
+  hidden
+  lang="ko"
+  origin="sunshine-pharmacy.example"
+  label="햇살약국 · Care Pharmacy"
+  purpose="복약 상호작용 확인"
+  request="이부프로펜 200mg이 새로 처방됐어요. 현재 먹는 약(암로디핀 5mg, 메트포르민 500mg)과 함께 먹어도 되는지 확인해 주세요. 약사 확인이 필요한 조합이 있는지만 알려주세요."
+  reads='[{"label":"지금 먹는 약","value":"암로디핀 5mg (아침) · 메트포르민 500mg (아침·저녁)"},{"label":"새로 처방된 약","value":"이부프로펜 200mg (통증 있을 때)"}]'
+  private-fields='["보호자 연락처","집 주소","주민등록번호","비밀번호 · 결제 정보"]'
+></care-consent-card>
+
+<care-consent-card
+  id="card2"
+  hidden
+  lang="ko"
+  origin="green-clinic.example"
+  label="푸른동네의원 · Care Clinic"
+  purpose="처방·복약 지도 확인"
+  request="어머니께 이부프로펜 200mg이 새로 처방됐는데, 현재 드시는 약과 함께 복용해도 괜찮은지 처방의 확인을 부탁드려요. 다음 외래 예약 전에 답을 받을 수 있을까요?"
+  reads='[{"label":"새 처방","value":"이부프로펜 200mg (통증 있을 때)"},{"label":"현재 복용약","value":"암로디핀 5mg · 메트포르민 500mg"}]'
+  private-fields='["보호자 연락처","집 주소","주민등록번호","건강보험증 번호"]'
+></care-consent-card>
+
+<script src="./consent-card.js"></script>
+<script>
+(function () {
+  const state = { sessionAllowed: new Set(), log: [], results: [], hop1Done: false };
+
+  const card1 = document.getElementById('card1');
+  const card2 = document.getElementById('card2');
+  const hop1 = document.getElementById('hop1');
+  const hop2 = document.getElementById('hop2');
+  const resultsEl = document.getElementById('results');
+  const allowedEl = document.getElementById('allowed');
+  const logEl = document.getElementById('log');
+
+  const REPLIES = {
+    'sunshine-pharmacy.example':
+      { who: '햇살약국 · 복약 상호작용 확인', reply: '확인이 필요한 조합이 1건 있어요(이부프로펜 ↔ 암로디핀). 복용 전 약사에게 한 번 더 확인해 주세요. 다음 조제일은 1월 22일(금)이고, 목요일 오전 10시~오후 4시·금요일 오후 2시~6시에 수령할 수 있어요.' },
+    'green-clinic.example':
+      { who: '푸른동네의원 · 처방·복약 지도 확인', reply: '처방의 확인 결과: 통증이 있을 때만 짧게 쓰는 것은 괜찮다고 해요. 다만 3일 이상 이어지면 외래로 오셔서 진찰을 받아 주세요. (합성 데모 응답)' },
+  };
+
+  function openCard(card, origin) {
+    if (state.sessionAllowed.has(origin)) {
+      // Remembered approval, scoped to this origin for this session → skip the card
+      record(origin, 'allow-session', 'session');
+      showResult(origin);
+      return;
+    }
+    card.hidden = false;
+  }
+
+  hop1.addEventListener('click', () => openCard(card1, card1.getAttribute('origin')));
+  hop2.addEventListener('click', () => openCard(card2, card2.getAttribute('origin')));
+
+  document.addEventListener('care-consent-decision', (e) => {
+    const { decision, origin, label } = e.detail;
+    if (decision === 'deny') {
+      record(origin, 'deny', 'deny', label);
+      return;
+    }
+    if (decision === 'allow-session') state.sessionAllowed.add(origin);
+    record(origin, decision, decision === 'allow-session' ? 'session' : 'once', label);
+    showResult(origin);
+  });
+
+  function record(origin, decision, tag, label) {
+    state.log.unshift({ origin, decision, tag, label: label || origin, at: new Date().toLocaleTimeString('ko-KR') });
+    render();
+  }
+
+  function showResult(origin) {
+    if (state.results.some((r) => r.origin === origin)) return;
+    if (origin === 'sunshine-pharmacy.example') state.hop1Done = true;
+    state.results.push({ origin, ...REPLIES[origin] });
+    render();
+  }
+
+  function render() {
+    hop2.disabled = !state.hop1Done;
+
+    resultsEl.innerHTML = state.results.map((r) => `
+      <div class="result">
+        <div class="who">${r.who}</div>
+        <div class="reply">${r.reply}</div>
+      </div>`).join('');
+
+    allowedEl.innerHTML = state.sessionAllowed.size
+      ? [...state.sessionAllowed].map((o) => `<span class="allowed-chip">✓ ${o}</span>`).join('')
+      : '<div class="empty">아직 세션에 저장된 허용이 없어요.</div>';
+
+    if (state.log.length === 0) {
+      logEl.innerHTML = '<li class="empty" style="background:transparent;border:0;padding:0">아직 기록이 없어요.</li>';
+      return;
+    }
+    logEl.innerHTML = state.log.map((l) => `
+      <li>
+        <div><code>${l.origin}</code><div class="empty" style="font-size:12px">${l.at} · ${l.decision === 'deny' ? '거절 — 아무 정보도 전달되지 않음' : '요청 전송'}</div></div>
+        <span class="tag ${l.tag}">${l.tag === 'session' ? '세션 허용' : l.tag === 'once' ? '이번 한 번' : '거절'}</span>
+      </li>`).join('');
+  }
+
+  document.getElementById('reset').addEventListener('click', () => {
+    state.sessionAllowed.clear();
+    state.results = [];
+    state.log = [];
+    state.hop1Done = false;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

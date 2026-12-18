@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "networks": {
+    "care_relay": {
+      "pharmacy": "https://sunshine-pharmacy.example/care_pharmacy",
+      "clinic": "https://green-clinic.example/care_clinic"
+    }
+  }
+}

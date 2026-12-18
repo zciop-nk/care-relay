@@ -1,0 +1,301 @@
+/**
+ * <care-consent-card> — a reusable consent card for the Open Agentic Web
+ * (Cognizant Open Agentic Web Challenge · MVP Profile 0.3).
+ *
+ * Why it exists
+ *   MVP Profile 0.3 says: "Before an unauthorized third-party contact, the consent
+ *   mechanism MUST identify the destination origin and the nature of the intended
+ *   request", "A remembered approval is scoped to the destination origin for the
+ *   current session", and private-context fields (sly_data) are deny-by-default.
+ *   This component is the visible half of that contract: it shows the guardian
+ *   exactly which origin, for what purpose, what will be sent and what will be read —
+ *   then returns allow-once / allow-session / deny.
+ *
+ * Usage
+ *   <care-consent-card
+ *       origin="sunshine-pharmacy.example"
+ *       label="햇살약국 · Care Pharmacy"
+ *       purpose="복약 상호작용 확인"
+ *       request="이부프로펜 200mg이 새로 처방됐어요. 현재 먹는 약(암로디핀 5mg, 메트포르민 500mg)과 함께 먹어도 되는지 확인해 주세요."
+ *       reads='[{"label":"지금 먹는 약","value":"암로디핀 5mg · 메트포르민 500mg · 이부프로펜 200mg"}]'
+ *       private-fields='["보호자 연락처","집 주소","주민등록번호"]'
+ *       lang="ko"
+ *   ></care-consent-card>
+ *
+ * Events
+ *   care-consent-decision  → detail: { decision: 'allow-once' | 'allow-session' | 'deny', origin, label }
+ *
+ * Reads attribute JSON failures safely (falls back to empty arrays).
+ * No dependencies, no build step. Works from file:// as well as HTTPS.
+ */
+
+const TEXT = {
+  ko: {
+    kicker: '다른 사이트와 연결하려고 해요',
+    destination: '연결 대상',
+    purpose: '목적',
+    requestTitle: '보낼 요청 내용',
+    readsTitle: '이 사이트가 읽는 정보',
+    readsHint: '(승인한 항목만)',
+    privateTitle: '공유하지 않는 정보',
+    privateDefault: ['보호자 연락처', '집 주소', '주민등록번호', '비밀번호 · 결제 정보'],
+    note: '승인은 <strong>이 대화(세션) 동안만</strong> 기억돼요. 다른 사이트로 이동하면 다시 여쭤봐요.',
+    allowOnce: '이번 한 번만 허용',
+    allowSession: '이 대화에서는 허용',
+    deny: '거절',
+    close: '닫기',
+    more: '전체 보기',
+    less: '접기',
+    titleLabel: (label) => `${label}에 요청을 보낼까요?`,
+    titleOrigin: (origin) => `${origin}에 요청을 보낼까요?`,
+    noReads: '읽는 항목이 없어요.',
+  },
+  en: {
+    kicker: 'About to connect to another site',
+    destination: 'Destination',
+    purpose: 'Purpose',
+    requestTitle: 'Request to be sent',
+    readsTitle: 'What this site will read',
+    readsHint: '(only the fields listed)',
+    privateTitle: 'Not shared',
+    privateDefault: ['Guardian contact', 'Home address', 'Resident ID', 'Passwords · payment details'],
+    note: 'Your approval is remembered <strong>for this conversation (session) only</strong>. Moving to another site asks again.',
+    allowOnce: 'Allow once',
+    allowSession: 'Allow for this chat',
+    deny: 'Deny',
+    close: 'Close',
+    more: 'Show full text',
+    less: 'Collapse',
+    titleLabel: (label) => `Send a request to ${label}?`,
+    titleOrigin: (origin) => `Send a request to ${origin}?`,
+    noReads: 'Nothing will be read.',
+  },
+}
+
+const STYLE = `
+  :host { position: fixed; inset: 0; z-index: 9000; display: block; pointer-events: none; }
+  :host([hidden]) { display: none; }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(16, 26, 24, 0.52);
+    display: flex; align-items: flex-end; justify-content: center; pointer-events: auto;
+    animation: fade .18s ease-out; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
+  }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes rise { from { transform: translateY(18px); opacity: .6 } to { transform: none; opacity: 1 } }
+  .card {
+    width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
+    background: #fbf8f1; color: #14231f; border-radius: 22px 22px 0 0;
+    border: 1px solid #dfd7c6; border-bottom: 0;
+    padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 0 -18px 50px rgba(10, 24, 20, .28); animation: rise .22s ease-out;
+  }
+  @media (min-width: 560px) {
+    .overlay { align-items: center; }
+    .card { border-radius: 22px; border-bottom: 1px solid #dfd7c6; }
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kicker { font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #4c6a5f; display: flex; align-items: center; gap: 6px; }
+  .globe { font-size: 15px; }
+  .close { border: 1px solid #cfc6b2; background: #fffdf8; border-radius: 999px; width: 36px; height: 36px; font-size: 18px; line-height: 1; cursor: pointer; color: #14231f; }
+  .title { font-size: 24px; line-height: 1.25; letter-spacing: -0.02em; margin: 10px 0 12px; font-weight: 800; }
+  .origin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .origin-label { font-size: 11px; font-weight: 800; color: #6a7a73; letter-spacing: .04em; text-transform: uppercase; }
+  code.origin { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; background: #14231f; color: #f2efe6; border-radius: 8px; padding: 4px 8px; word-break: break-all; }
+  .purpose { margin: 10px 0 0; font-size: 15px; }
+  .purpose-label { display: inline-block; font-size: 11px; font-weight: 800; color: #1f6f5c; background: #dcefe6; border-radius: 999px; padding: 3px 9px; margin-right: 8px; letter-spacing: .03em; }
+  .block { margin-top: 16px; border-top: 1px dashed #d8cfbc; padding-top: 12px; }
+  .block-title { font-size: 12px; font-weight: 800; color: #5d6e66; letter-spacing: .03em; margin-bottom: 8px; }
+  .block-hint { font-weight: 600; color: #8a9791; }
+  blockquote.request { margin: 0; background: #fff; border: 1px solid #dfd7c6; border-left: 4px solid #1f6f5c; border-radius: 10px; padding: 12px 14px; font-size: 14.5px; line-height: 1.5; }
+  .more { margin-top: 6px; border: 0; background: none; color: #1f6f5c; font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px 0; text-decoration: underline; }
+  ul.reads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  ul.reads li { background: #fff; border: 1px solid #dfd7c6; border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+  .read-label { font-size: 12px; font-weight: 800; color: #33473f; }
+  .read-value { font-size: 14px; color: #14231f; }
+  .empty { font-size: 13px; color: #7a8a83; }
+  .private { display: flex; flex-wrap: wrap; gap: 6px; }
+  .private span { font-size: 12px; font-weight: 700; color: #6c4a16; background: #f6e8cf; border: 1px solid #e7d1a6; border-radius: 999px; padding: 4px 10px; }
+  .note { font-size: 12.5px; color: #5d6e66; margin: 16px 0 0; line-height: 1.5; }
+  .actions { display: grid; gap: 8px; margin-top: 14px; }
+  .btn { width: 100%; min-height: 50px; border-radius: 14px; font-size: 15px; font-weight: 800; cursor: pointer; border: 1px solid transparent; font-family: inherit; }
+  .btn.primary { background: #14231f; color: #f6f2e7; }
+  .btn.secondary { background: #fffdf8; color: #14231f; border-color: #143a30; }
+  .btn.ghost { background: transparent; color: #5d6e66; border-color: transparent; min-height: 42px; }
+`
+
+const template = document.createElement('template')
+template.innerHTML = `<style>${STYLE}</style>
+  <div class="overlay" part="overlay">
+    <section class="card" role="dialog" aria-modal="true" aria-labelledby="cc-title" part="card">
+      <div class="top">
+        <div class="kicker"><span class="globe" aria-hidden="true">◎</span><span class="kicker-text"></span></div>
+        <button class="close" type="button" data-act="deny" aria-label="Close">×</button>
+      </div>
+      <h2 id="cc-title" class="title"></h2>
+      <div class="origin-row">
+        <span class="origin-label"></span>
+        <code class="origin"></code>
+      </div>
+      <p class="purpose"><span class="purpose-label"></span><span class="purpose-text"></span></p>
+
+      <div class="block">
+        <div class="block-title request-title"></div>
+        <blockquote class="request"></blockquote>
+        <button class="more" type="button" data-act="more" hidden></button>
+      </div>
+
+      <div class="block reads-block">
+        <div class="block-title reads-title"></div>
+        <ul class="reads"></ul>
+      </div>
+
+      <div class="block">
+        <div class="block-title private-title"></div>
+        <div class="private"></div>
+      </div>
+
+      <p class="note"></p>
+
+      <div class="actions">
+        <button class="btn primary" type="button" data-act="allow-once"></button>
+        <button class="btn secondary" type="button" data-act="allow-session"></button>
+        <button class="btn ghost" type="button" data-act="deny"></button>
+      </div>
+    </section>
+  </div>`
+
+/* Classic script on purpose: works from file:// without a server or a build step.
+   Importing it as a module (`import './consent-card.js'`) has the same effect: the
+   element registers itself. */
+class CareConsentCard extends HTMLElement {
+  static get observedAttributes() {
+    return ['origin', 'label', 'purpose', 'request', 'reads', 'private-fields', 'lang']
+  }
+
+  constructor() {
+    super()
+    this.attachShadow({ mode: 'open' })
+    this.shadowRoot.appendChild(template.content.cloneNode(true))
+    this._expanded = false
+    this.shadowRoot.addEventListener('click', (e) => this._onClick(e))
+  }
+
+  connectedCallback() {
+    if (!this.hasAttribute('hidden')) this._render()
+  }
+
+  attributeChangedCallback() {
+    if (this.isConnected) this._render()
+  }
+
+  _t(key, ...args) {
+    const lang = this.getAttribute('lang') === 'en' ? 'en' : 'ko'
+    const v = TEXT[lang][key]
+    return typeof v === 'function' ? v(...args) : v
+  }
+
+  _jsonAttr(name, fallback) {
+    try {
+      const raw = this.getAttribute(name)
+      if (!raw) return fallback
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : fallback
+    } catch {
+      return fallback
+    }
+  }
+
+  _render() {
+    const root = this.shadowRoot
+    const q = (sel) => root.querySelector(sel)
+
+    const origin = this.getAttribute('origin') || 'peer.example'
+    const label = this.getAttribute('label') || origin
+    const purpose = this.getAttribute('purpose') || ''
+    const request = this.getAttribute('request') || ''
+    const reads = this._jsonAttr('reads', [])
+    const priv = this._jsonAttr('private-fields', this._t('privateDefault'))
+
+    q('.kicker-text').textContent = this._t('kicker')
+    q('.title').textContent = this._t('titleLabel', label)
+    q('.origin-label').textContent = this._t('destination')
+    q('.origin').textContent = origin
+    q('.purpose-label').textContent = this._t('purpose')
+    q('.purpose-text').textContent = purpose
+    q('.request-title').textContent = this._t('requestTitle')
+
+    const LIMIT = 140
+    const reqEl = q('blockquote.request')
+    const moreBtn = q('.more')
+    if (!this._expanded && request.length > LIMIT) {
+      reqEl.textContent = request.slice(0, LIMIT) + '…'
+      moreBtn.hidden = false
+      moreBtn.textContent = this._t('more')
+    } else {
+      reqEl.textContent = request
+      moreBtn.hidden = request.length <= LIMIT
+      moreBtn.textContent = this._t('less')
+    }
+
+    q('.reads-title').textContent = this._t('readsTitle') + ' ' + this._t('readsHint')
+    const readsEl = q('ul.reads')
+    readsEl.innerHTML = ''
+    if (reads.length === 0) {
+      const li = document.createElement('li')
+      li.className = 'empty'
+      li.textContent = this._t('noReads')
+      readsEl.appendChild(li)
+    } else {
+      for (const r of reads) {
+        const li = document.createElement('li')
+        const l = document.createElement('span')
+        l.className = 'read-label'
+        l.textContent = r.label ?? ''
+        const v = document.createElement('span')
+        v.className = 'read-value'
+        v.textContent = r.value ?? ''
+        li.append(l, v)
+        readsEl.appendChild(li)
+      }
+    }
+
+    q('.private-title').textContent = this._t('privateTitle')
+    const privEl = q('.private')
+    privEl.innerHTML = ''
+    for (const p of priv) {
+      const s = document.createElement('span')
+      s.textContent = p
+      privEl.appendChild(s)
+    }
+
+    q('.note').innerHTML = this._t('note')
+    q('[data-act="allow-once"]').textContent = this._t('allowOnce')
+    q('[data-act="allow-session"]').textContent = this._t('allowSession')
+    q('[data-act="deny"]').textContent = this._t('deny')
+    q('.close').setAttribute('aria-label', this._t('close'))
+  }
+
+  _onClick(e) {
+    const btn = e.target.closest('[data-act]')
+    if (!btn) return
+    const act = btn.getAttribute('data-act')
+    if (act === 'more') {
+      this._expanded = !this._expanded
+      this._render()
+      return
+    }
+    const decision = act === 'allow-once' || act === 'allow-session' ? act : 'deny'
+    this.hidden = true
+    this.dispatchEvent(
+      new CustomEvent('care-consent-decision', {
+        detail: { decision, origin: this.getAttribute('origin'), label: this.getAttribute('label') },
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+}
+
+if (!customElements.get('care-consent-card')) {
+  customElements.define('care-consent-card', CareConsentCard)
+}
