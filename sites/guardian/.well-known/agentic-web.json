@@ -1,0 +1,41 @@
+{
+  "site": "guardian",
+  "spec": "open-agentic-web-mvp-0.3",
+  "brand": "돌봄 릴레이 — Care Relay",
+  "networks": [
+    {
+      "name": "care_relay",
+      "front_man": "care_companion",
+      "hocon": "./care_relay.network.json"
+    }
+  ],
+  "allowed_peers": [
+    "https://sunshine-pharmacy.example",
+    "https://green-clinic.example"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner sites in allowed_peers, after the guardian approves a consent card for each hop, plus page-local actions."
+  },
+  "sly_data": {
+    "default": "deny",
+    "note": "Private context is never forwarded. Only the fields listed for the destination network may pass, and each field is named on the consent card.",
+    "allow": {
+      "care_pharmacy": [
+        "meds",
+        "newMed"
+      ],
+      "care_clinic": [
+        "meds",
+        "newMed"
+      ]
+    }
+  },
+  "actions": [
+    "get_care_state",
+    "confirm_pickup_time",
+    "save_guardian_note"
+  ],
+  "generated_by": "scripts/build-networks.mjs"
+}

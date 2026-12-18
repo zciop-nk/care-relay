@@ -1,0 +1,17 @@
+{
+  "name": "care-relay",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "돌봄 릴레이 (Care Relay) — three agentic sites (guardian dashboard, pharmacy, clinic) with per-hop consent cards, scoped consent, sly_data deny-by-default and a hash-chained audit log. Open Agentic Web MVP Profile 0.3.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs",
+    "build:networks": "node scripts/build-networks.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "brand": "햇살약국 · Sunshine Pharmacy",
+  "networks": [
+    {
+      "name": "care_pharmacy",
+      "front_man": "care_pharmacy",
+      "hocon": "./care_pharmacy.network.json",
+      "description": "햇살약국의 에이전트 네트워크. 보호자가 승인한 동의 카드에 적힌 항목(현재 복용약·새 처방)만 받아 상호작용 확인과 다음 조제일·수령 가능 시간을 답한다. (합성 데이터)",
+      "tags": ["agentified-website", "care-relay", "peer"],
+      "sample_queries": [
+        "이부프로펜 200mg이 암로디핀 5mg·메트포르민 500mg과 함께 복용해도 되는지 확인해 주세요.",
+        "다음 조제 날짜와 수령 가능한 시간을 알려 주세요."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "mock": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf peer site: it contacts no other site."
+  },
+  "sly_data": {
+    "default": "deny",
+    "accept": ["meds", "newMed"],
+    "note": "Only the fields named on the guardian's consent card are accepted. Contact details, addresses, resident registration numbers and insurance IDs are never accepted."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "care_pharmacy",
+        "front_man": "care_pharmacy",
+        "aliases": ["care_pharmacy", "pharmacy"],
+        "url": "care_pharmacy"
+      }
+    ],
+    "imports": []
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_mcp_requires_cors": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["pharmacy_check_interactions", "pharmacy_list_pickup_slots"]
+  }
+}

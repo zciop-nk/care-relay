@@ -1,0 +1,30 @@
+{
+  "site": "clinic",
+  "spec": "open-agentic-web-mvp-0.3",
+  "brand": "푸른동네의원 · Green Clinic",
+  "networks": [
+    {
+      "name": "care_clinic",
+      "front_man": "care_clinic",
+      "hocon": "./care_clinic.network.json"
+    }
+  ],
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf peer site: it contacts no other site."
+  },
+  "sly_data": {
+    "default": "deny",
+    "accept": [
+      "meds",
+      "newMed"
+    ],
+    "note": "Only the fields named on the guardian's consent card are accepted. Contact details, addresses, resident registration numbers and insurance IDs are never accepted."
+  },
+  "actions": [
+    "clinic_request_prescriber_check"
+  ],
+  "generated_by": "scripts/build-networks.mjs"
+}

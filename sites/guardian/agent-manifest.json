@@ -1,0 +1,78 @@
+{
+  "brand": "돌봄 릴레이 — Care Relay",
+  "networks": [
+    {
+      "name": "care_relay",
+      "front_man": "care_companion",
+      "hocon": "./care_relay.network.json",
+      "description": "보호자 대시보드의 돌봄 도우미. 이웃 약국·동네의원 에이전트 사이트를 불러 복약 상호작용 확인, 다음 조제·수령 시간 제안, 부모님께 보낼 짧은 한국어 안내문 초안을 만든다. (합성 데이터)",
+      "tags": ["agentified-website", "care-relay", "consent-card"],
+      "sample_queries": [
+        "어머니가 새로 처방받은 약이랑 지금 먹는 약 상호작용 확인해 줘",
+        "의원에도 처방 확인을 부탁해 줘",
+        "다음 조제 날짜와 약국에서 받을 수 있는 시간을 알려 줘",
+        "어머니께 보낼 짧은 안내 문자를 다듬어 줘"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "mock": false,
+    "byok_router": "https://api.openai.com/v1",
+    "note": "BYOK: the visitor's key stays in the browser and is sent only to the chosen router."
+  },
+  "allowed_peers": [
+    "https://sunshine-pharmacy.example",
+    "https://green-clinic.example"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner sites in allowed_peers, after the guardian approves a consent card for each hop, plus page-local actions."
+  },
+  "sly_data": {
+    "default": "deny",
+    "note": "Private context is never forwarded. Only the fields listed for the destination network may pass, and each field is named on the consent card.",
+    "allow": {
+      "care_pharmacy": ["meds", "newMed"],
+      "care_clinic": ["meds", "newMed"]
+    }
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "care_relay",
+    "front_man": "care_companion",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1f6f5c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "care_relay",
+        "front_man": "care_companion",
+        "aliases": ["care_relay", "care_companion"],
+        "url": "care_relay"
+      }
+    ],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["get_care_state", "confirm_pickup_time", "save_guardian_note"]
+  }
+}

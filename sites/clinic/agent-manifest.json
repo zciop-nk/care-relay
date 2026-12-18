@@ -1,0 +1,53 @@
+{
+  "brand": "푸른동네의원 · Green Clinic",
+  "networks": [
+    {
+      "name": "care_clinic",
+      "front_man": "care_clinic",
+      "hocon": "./care_clinic.network.json",
+      "description": "푸른동네의원의 에이전트 네트워크. 새 처방에 대해 현재 복용약과 함께 복용해도 괜찮은지 처방의 확인을 요청하고 답한다. (합성 데이터)",
+      "tags": ["agentified-website", "care-relay", "peer"],
+      "sample_queries": [
+        "어머니께 이부프로펜 200mg이 새로 처방됐는데, 현재 드시는 약과 함께 복용해도 괜찮은지 처방의 확인을 부탁드려요."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "mock": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf peer site: it contacts no other site."
+  },
+  "sly_data": {
+    "default": "deny",
+    "accept": ["meds", "newMed"],
+    "note": "Only the fields named on the guardian's consent card are accepted. Contact details, addresses, resident registration numbers and insurance IDs are never accepted."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "care_clinic",
+        "front_man": "care_clinic",
+        "aliases": ["care_clinic", "clinic"],
+        "url": "care_clinic"
+      }
+    ],
+    "imports": []
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_mcp_requires_cors": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["clinic_request_prescriber_check"]
+  }
+}

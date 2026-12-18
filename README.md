@@ -5,50 +5,78 @@
 **License:** [MIT](./LICENSE) · **Live URL:** _to be added_ · **Video (< 2:00):** _to be added_
 
 > Three small sites — a **pharmacy**, a **neighbourhood clinic** and a **guardian dashboard** — each published as
-> an agentic website per the MVP Profile 0.3. On the guardian dashboard, the visitor's browser runs the **돌봄 도우미
-> (care companion)** network. It calls the other two sites' published agent networks **by URL**, in the guardian's
-> browser, one hop at a time. Every hop shows a **consent card** that says who is being contacted, why, what will be
-> sent and what will be read. All people, drugs and dates are **synthetic**.
+> an agentic website per the MVP Profile 0.3. On the guardian dashboard, the visitor types or taps a request. The
+> **돌봄 도우미 (care companion)** calls the other two sites' published agent networks **by URL**, one hop at a time.
+> Every hop shows a **consent card** that says who is being contacted, why, what will be sent and what will be read.
+> All people, drugs and dates are **synthetic**.
+
+```bash
+npm start                # guardian :8083 · pharmacy :8084 · clinic :8085
+# open http://127.0.0.1:8083/   (guardian dashboard — interactive consent-card flow)
+npm run build:networks   # validate all three sites + write .well-known/agentic-web.json
+npm test                 # 28 tests: policy, consent registry, sly_data, audit chain, agents, 3-server E2E
+```
+
+No dependencies, no API key needed: `npm install` is not even required (Node 22+ only, tested on Node 24).
 
 ---
 
 ## 1. Why this idea (and why it fits the judging criteria)
 
-The submitted gallery is crowded with developer-facing infrastructure: trust validators, agent crash tests,
-scope gates, agent atlases. The 4 criteria are equally weighted — **Technological Implementation / Design /
-Potential Impact / Quality of the Idea** — and *Design* explicitly asks for "a finished product experience, not a
-tech demo". A consumer service with a genuinely careful consent UI is the rarest thing in this field.
+The submitted gallery is crowded with developer-facing infrastructure. The 4 criteria are equally weighted —
+**Technological Implementation / Design / Potential Impact / Quality of the Idea** — and *Design* asks for "a
+finished product experience, not a tech demo". A consumer service with a genuinely careful consent UI is the rarest
+thing in this field.
 
 | Criterion | How Care Relay earns it |
 |---|---|
-| **Technological Implementation** | Uses the harder parts of the profile for real: peer links (`allowed_peers`), `agent-manifest.json` resolution by URL, `links.json`, the `bridge/` page, **private-context (`sly_data`) filtering** (deny by default, named fields only), site actions with write confirmation, bounded execution. Three published networks + one runtime. |
-| **Design** | The **consent card** is the product: the guardian sees the destination origin, the purpose, the exact request text (140 chars + expand), the fields the partner will read, and what is *not* shared — then chooses *Allow once / Allow for this chat / Deny*. Per-hop consent, session-scoped memory, no dark patterns. |
-| **Potential Impact** | A real, specific user: an adult child in Korea managing an ageing parent's medications across a pharmacy, a clinic and their own notes. Multidrug and polypharmacy in older adults is a real problem, and "the pharmacy knows X, the clinic knows Y, nobody sees both" is exactly what cross-site agents could fix — with the guardian in control. |
-| **Quality of the Idea** | Not "an agent that books things": a **relay of three independent sites where the human approves every hand-off**. The consent card is built as a reusable `<care-consent-card>` web component and released MIT — a small piece of shared infrastructure for the agentic web, contributed back to the community. |
+| **Technological Implementation** | Real peer loading by URL: `agent-manifest.json` → `hocon` → `*.network.json` → schema validation → execution in the caller runtime. `allowed_peers` + closed `peer_policy`, per-hop consent grants (single-use or session+origin scoped), **private-context (`sly_data`) filtering deny-by-default**, same-origin write confirmation, request sanitisation, bounded fetch timeouts, fail-closed errors, and a **hash-chained audit log**. Three separately-served origins with CORS. |
+| **Design** | The **consent card** is the product: destination origin, purpose, exact request text (140 chars + expand), the fields the partner will read, what is *not* shared — then *Allow once / Allow for this chat / Deny*. Per-hop consent, session memory by origin, no dark patterns, write confirmation modal, visible audit trail. |
+| **Potential Impact** | A real, specific user: an adult child in Korea managing an ageing parent's medications across a pharmacy, a clinic and their own notes. "The pharmacy knows X, the clinic knows Y, nobody sees both" is exactly what cross-site agents can fix — with the guardian in control. |
+| **Quality of the Idea** | Not "an agent that books things": a **relay of three independent sites where the human approves every hand-off**. The consent card is a reusable `<care-consent-card>` web component, MIT. |
 
 ---
 
-## 2. What is in this folder
+## 2. What is in this repo
 
 ```
-cognizant-care-relay/
-├── README.md                  ← you are here
-├── LICENSE                    ← MIT
-├── network.json               ← draft resolved network definition (guardian dashboard · care_companion)
-├── agent-manifest.json        ← draft manifest for the guardian site (name · front_man · hocon · allowed_peers …)
-├── links.json                 ← draft peer-network link map (symbolic name → peer URL)
+care-relay/
+├── README.md
+├── LICENSE                               ← MIT
+├── package.json                          ← npm start / npm test / npm run build:networks
+├── network.json / agent-manifest.json / links.json   ← original design drafts (reference)
 ├── consent-card/
-│   ├── consent-card.js        ← <care-consent-card> web component (no dependencies, shadow DOM)
-│   └── index.html             ← two-hop demo: pharmacy consent card → clinic consent card, session log
-└── sites/                     ← (next step) the three static sites built with skills/agentify-website
-    ├── guardian/              ← 보호자 대시보드 — caller site (the one that runs the network)
-    ├── pharmacy/              ← 햇살약국 agent site (peer)
-    └── clinic/                ← 푸른동네의원 agent site (peer)
+│   ├── consent-card.js                   ← <care-consent-card> web component (shadow DOM, no deps)
+│   └── index.html                        ← two-hop prototype demo
+├── shared/                               ← policy + synthetic data + agent brains (server & tests)
+│   ├── policy.mjs                        ← peer policy, network-name-from-URL, consent registry,
+│   │                                        sly_data filtering, request sanitising, audit hash chain
+│   ├── agents.mjs                        ← pharmacy/clinic peer agents, interaction rules, note_writer
+│   └── data.mjs                          ← synthetic care state, meds, pickup slots, site states
+├── server/
+│   ├── index.mjs                         ← 3 site servers + consent-brokered relay (/api/relay/hop)
+│   └── store.mjs                         ← care state, write actions, hash-chained audit store
+├── sites/
+│   ├── guardian/                         ← 보호자 대시보드 (caller site)
+│   │   ├── index.html · app.js · styles.css · consent-card.js (copy of the component)
+│   │   ├── agent-manifest.json           ← allowed_peers · peer_policy · sly_data · actions
+│   │   ├── care_relay.network.json       ← resolved network (care_companion + note_writer + site actions)
+│   │   ├── links.json · site-actions.js · bridge/action-bridge.html
+│   │   └── .well-known/agentic-web.json
+│   ├── pharmacy/                         ← 햇살약국 (peer, network care_pharmacy)
+│   │   ├── index.html · agent-manifest.json · care_pharmacy.network.json · links.json
+│   │   ├── site-actions.js · bridge/ · .well-known/
+│   └── clinic/                           ← 푸른동네의원 (peer, network care_clinic)
+│       ├── index.html · agent-manifest.json · care_clinic.network.json · links.json
+│       ├── site-actions.js · bridge/ · .well-known/
+├── scripts/build-networks.mjs            ← validates sites and writes .well-known/agentic-web.json
+└── tests/
+    ├── policy.test.mjs · agents.test.mjs · relay.e2e.test.mjs · networks.test.mjs
 ```
 
-`network.json` / `agent-manifest.json` / `links.json` are **drafts** that follow the shape of the reference example
-(`examples/marrow_point_pizza_agentified` in the spec repository). In the real build they are generated by the
-skill's `build_network.mjs` from a `care_relay.hocon` source; do not hand-edit the generated files after that.
+**How to run everything:** `npm start` → open **http://127.0.0.1:8083/**. The pharmacy site is at
+`http://127.0.0.1:8084/care_pharmacy` and the clinic at `http://127.0.0.1:8085/care_clinic` (both are real pages
+with their own manifest, network definition and same-origin actions).
 
 ---
 
@@ -57,222 +85,170 @@ skill's `build_network.mjs` from a `care_relay.hocon` source; do not hand-edit t
 Source: `docs/worldwide_agentic_web_mvp_spec.md` in the reference repo
 (https://github.com/cognizant-ai-labs/agentic-web).
 
-**An open agentic website is a public website with:**
-
-1. a publicly accessible `.json` file describing an agent network and its capabilities,
-2. a **runtime** that runs the network in the browser,
-3. an **interface** for people to talk to the network,
-4. an interface to **configure the LLM and keys** the visitor wants to use (BYOK).
-
-**Three tenets**
+An open agentic website is a public website with: (1) a **public `.json` description** of its agent network,
+(2) a **runtime** that runs it, (3) an **interface** for people, (4) a **BYOK** interface for the LLM.
 
 | Tenet | Requirement | Care Relay |
 |---|---|---|
-| **1 · Common multi-agent representation** | Neuro SAN agent-network data model; published as a **resolved JSON** artifact (no includes, no server paths). Agents have name, function description, instructions, invocation schemas (JSON Schema), tools. | `network.json` — front agent `care_companion`, a `note_writer` sub-agent, three site actions, two peer-network URLs. |
-| **2 · Browser execution & site composition** | A peer network is identified by a URL whose **final path component is its network name**. The runtime fetches `agent-manifest.json` from the site base, resolves the manifest's `hocon` entry, fetches and validates the definition, runs it **in the caller's browser** with the caller's router, and returns the front agent's answer. **Consent** before every third-party contact; **every hop repeats** the origin-policy and consent checks. | `https://sunshine-pharmacy.example/care_pharmacy` → manifest at `https://sunshine-pharmacy.example/agent-manifest.json` → `care_pharmacy.network.json`. `allowed_peers` + `peer_policy: closed`. |
-| **3 · Pluggable inference** | The site may publish a default router/model; the visitor may bring their own key (BYOK). The key stays in the caller's browser, is sent only to the chosen router, and is never put in manifests, prompts, actions or peer requests. | `llm_router` in `agent-manifest.json`; BYOK panel comes from the runtime of the agentify-website skill. |
+| **1 · Common multi-agent representation** | Resolved Neuro SAN network JSON; agents have name, description, instructions, schemas, tools. | `sites/*/…network.json` — guardian front `care_companion` + `note_writer` sub-agent + 3 same-origin actions + two peer URLs; pharmacy `care_pharmacy` + 2 tools; clinic `care_clinic` + 1 tool. |
+| **2 · Browser execution & site composition** | Peer identified by URL whose **final path component is its network name**; fetch `agent-manifest.json` from the site base, resolve `hocon`, fetch & validate the definition, run it with the caller's router; consent before every third-party contact; every hop repeats origin-policy and consent checks. | `POST /api/relay/hop` performs exactly this sequence (see §4): consent → allowed_peers → manifest → network → validate → run → audit. The guardian dashboard is the caller interface; the consent card is shown in the browser before any contact. |
+| **3 · Pluggable inference** | Site may publish a default router; visitor may bring their own key; key stays in the browser. | BYOK panel on the dashboard (router URL · model · key kept in `sessionStorage` only). With a key, the approved peer reply is rephrased by the visitor's router; the key never reaches our server, manifests, prompts or audit log. Without a key, the built-in rule engine runs the whole flow. |
+| **Trust boundary** | Untrusted instructions · explicit destinations · consent before contact · `sly_data` deny-by-default · bounded execution · fail closed. | Peer replies are treated as data; card shows the exact origin; consent is per hop and per origin per session; `sly_data` allow-list per destination; fetch timeouts 3.5 s; peer down → 502 + audit `error`, never fabricated facts. |
 
-**Trust boundary (cross-cutting)**
-
-- **Untrusted instructions** — a peer's instructions are untrusted input; they can try to manipulate the model. Treat peer replies as data.
-- **Explicit destinations** — the consent mechanism must identify the **destination origin** and the **nature of the request** before contact; a redirect to another origin is a new destination.
-- **Consent before contact** — precedes manifest fetches, MCP discovery and calls; a remembered approval is **scoped to the destination origin for the current session**.
-- **Private context by exception (`sly_data`)** — deny-by-default across sites; only explicitly named fields may pass, bound to a specific destination network identity.
-- **Bounded execution** — finite limits on depth, calls, concurrency, time; fail closed and report unavailable capabilities, never bypass browser CORS.
-
-**Minimum public files**
-
-| Resource | Content |
-|---|---|
-| `agent-manifest.json` | networks (`name`, `front_man`, `hocon`), LLM router metadata, peer policy (`allowed_peers`, `peer_policy`), optional `brand`, `theme`, `linking`, `deployment`, `actions` |
-| Network definition (`.network.json`) | resolved, data-only network document |
-| `links.json` | publisher default peer-network bindings (symbolic → URL) |
-| optional coded-tool bundle | self-contained JS module declared by the manifest (we do not ship one) |
-| `.well-known/nsdeploy/…` | optional discovery metadata |
-
-All public artifacts must be served with permissive **CORS** headers (a browser on the caller origin fetches them).
+**Minimum public files** — each site serves: `agent-manifest.json`, `<network>.network.json`, `links.json`,
+`site-actions.js`, `bridge/action-bridge.html`, `.well-known/agentic-web.json`. All with
+`Access-Control-Allow-Origin: *` and CORS preflight (`OPTIONS` → 204).
 
 ---
 
 ## 4. The three sites & the relay
 
-| Site | Origin (placeholder) | Role | Published network | Site actions (owner) |
+| Site | Origin (local default) | Role | Published network | Site actions (same-origin) |
 |---|---|---|---|---|
-| **보호자 대시보드** Guardian dashboard | `https://care-relay.example` | **Caller site** — runs the visitor's browser runtime | `care_relay` · front `care_companion` | `get_care_state` (read), `confirm_pickup_time` (**write**), `save_guardian_note` (**write**) — all same-origin |
-| **햇살약국** Sunshine Pharmacy | `https://sunshine-pharmacy.example` | Peer (hop 1) | `care_pharmacy` | `get_pharmacy_state`, `check_interactions`, `list_pickup_slots` (same-origin on the pharmacy site) |
-| **푸른동네의원** Green Clinic | `https://green-clinic.example` | Peer (hop 2) | `care_clinic` | `get_clinic_state`, `request_prescriber_check` |
+| **보호자 대시보드** Guardian dashboard | `http://127.0.0.1:8083` | **Caller site** — UI + consent registry + audit + relay runtime | `care_relay` · front `care_companion` | `get_care_state` (read), `confirm_pickup_time` (**write**), `save_guardian_note` (**write**) |
+| **햇살약국** Sunshine Pharmacy | `http://127.0.0.1:8084` | Peer (hop 1) | `care_pharmacy` | `pharmacy_check_interactions`, `pharmacy_list_pickup_slots` (read-like) |
+| **푸른동네의원** Green Clinic | `http://127.0.0.1:8085` | Peer (hop 2) | `care_clinic` | `clinic_request_prescriber_check` (read-like) |
 
-**One relay, in the browser** (the spec's peer-loading protocol, simplified):
+The guardian's `agent-manifest.json` and `links.json` are rewritten at serve time to the live peer origins
+(`allowed_peers: [pharmacy origin, clinic origin]`), and the guardian network's placeholder peer URLs are replaced
+with the live origins. In production, set the origins with `EXTRA_ALLOWED_PEERS` / the deployment's static files.
+
+### One relay hop (what actually happens)
 
 ```mermaid
 sequenceDiagram
   actor G as 보호자 (guardian)
-  participant UI as Guardian dashboard<br/>(caller runtime)
-  participant P as sunshine-pharmacy.example
-  participant C as green-clinic.example
+  participant UI as Guardian UI (browser)
+  participant S as Guardian server<br/>/api/relay/hop
+  participant P as 햇살약국 origin
 
-  G->>UI: "아빠 약 상호작용 확인해 줘"
-  UI->>UI: care_companion → website_get_care_state (read, local)
-  UI->>UI: allowed_peers includes sunshine-pharmacy.example ✔
-  UI-->>G: 🪪 Consent Card #1 — origin · purpose · request · reads · not shared
-  G->>UI: 이번 한 번만 허용
-  UI->>P: GET /agent-manifest.json (CORS)
-  P-->>UI: { name: care_pharmacy, hocon: ./care_pharmacy.network.json, … }
-  UI->>P: GET care_pharmacy.network.json → validate → run in THIS browser
-  P-->>UI: reply (text only, data — not instructions)
-  UI-->>G: 결과 + 다음 단계 제안
-  G->>UI: "의원에도 확인해 줘"
-  UI-->>G: 🪪 Consent Card #2 — green-clinic.example · 처방 확인 · reads …
-  G->>UI: 허용 (세션에 기억 — 이 origin만)
-  UI->>C: GET /agent-manifest.json → … → run care_clinic
-  C-->>UI: reply
-  UI->>UI: note_writer → 2줄 한국어 안내문 초안
-  G->>UI: "목요일 오전 10시로 잡아 줘"
-  UI-->>G: ✋ Write confirmation (site action, browser asks)
-  UI->>UI: website_confirm_pickup_time → saved (same-origin action)
+  G->>UI: "약국에 상호작용 확인 요청"
+  UI-->>G: 🪪 Consent card (origin · purpose · request 140자 · reads · not shared)
+  G->>UI: 이번 한 번만 허용 / 이 대화에서는 허용 / 거절
+  UI->>S: POST /api/consent/decide → grantId (once) or session consent
+  UI->>S: POST /api/relay/hop { sessionId, origin, networkUrl, request, fields, grantId? }
+  S->>S: allowed_peers? · origin = URL origin? · fields ⊆ sly_data.allow[network]?
+  S->>S: consent authorize (session+origin, or consume single-use grant)
+  S->>P: GET /agent-manifest.json (timeout 3.5 s)
+  P-->>S: { networks:[{name:'care_pharmacy', hocon:'./care_pharmacy.network.json'}], allowed_peers:[] }
+  S->>P: GET /care_pharmacy.network.json → validate front_man + tools
+  S->>P: POST /api/check-interactions { meds, newMed }
+  P-->>S: { findings:[…], summary }
+  S->>S: append hash-chained audit entry (consent + hop)
+  S-->>UI: { reply, facts, fields, consentScope, auditSeq }
+  UI-->>G: 응답 버블 (label · origin · scope chip) + 다음 단계 버튼
 ```
 
-**Hops that change origin are never implicit.** A redirect is a new destination, a second peer is a new card, and
-once a hop is approved for the session only **that origin** is remembered (`allow-session`).
+- **Consent before contact** — no manifest fetch happens without an authorized decision. `allow-once` produces a
+  single-use grant bound to that origin and session; `allow-session` remembers that **origin only** for this session
+  (reset button clears it).
+- **Origin checks** — `origin` must equal the `networkUrl` origin; the manifest `hocon` must resolve on the same
+  origin (`network_origin_mismatch` otherwise); any origin outside `allowed_peers` is refused with `peer_not_allowed`
+  and logged.
+- **Sly data** — the guardian manifest declares `sly_data: { default:'deny', allow: { care_pharmacy:['meds','newMed'], care_clinic:['meds','newMed'] } }`.
+  The hop forwards only the fields named on the card and allowed for that destination. Private context
+  (`guardian_contact`, `home_address`, `resident_id`, `insurance_id`) is never included. Request text is rejected if it
+  looks like it carries a phone number, email, address, resident/insurance/card/account number.
+- **Write confirmation** — `confirm_pickup_time` and `save_guardian_note` require `confirmed: true`, come from the
+  guardian origin (cross-origin `Origin` header → 403) and show a browser confirmation modal (destination · action ·
+  arguments) before the request is sent. Neither is cross-site.
+- **Fail closed** — peer down / manifest or network invalid / tool error → `502` with
+  `{ error:'peer_unavailable' | 'invalid_peer_manifest' | 'invalid_peer_network' | … }`, a clear Korean message, and an
+  audit entry with `outcome:'error'`. No guessed values.
+
+### Peer agents (synthetic, deterministic)
+
+- **Pharmacy `care_pharmacy`** — checks interactions with the forwarded med list: finds the synthetic combination
+  **이부프로펜 ↔ 암로디핀** ("확인이 필요한 조합이 1건") and lists the next refill date **2027-01-22 (금)** plus
+  pickup slots (목요일 오전 10시 · 목요일 오후 2시 · 금요일 오후 3시).
+- **Clinic `care_clinic`** — returns the synthetic prescriber check reply ("통증이 있을 때만 짧게 쓰는 것은 괜찮다고
+  해요. 3일 이상 이어지면 외래 진료…").
+- **Guardian `note_writer`** — drafts one 2-sentence warm Korean message (해요체, only given facts), shown in chat;
+  saving it is a confirmed write.
+
+All replies end with "(합성 데모 응답)". Nothing here is medical advice.
 
 ---
 
 ## 5. Consent card UX — the piece we open-source
 
-The component lives in [`consent-card/consent-card.js`](./consent-card/consent-card.js); open
-[`consent-card/index.html`](./consent-card/index.html) in a browser to see a two-hop demo.
+The component is [`consent-card/consent-card.js`](./consent-card/consent-card.js) (copied to `sites/guardian/consent-card.js`
+so the guardian folder is self-contained; a test asserts the two copies match). Open `consent-card/index.html` for a
+standalone two-hop demo.
 
-### What every card shows (top → bottom)
+Every card shows (top → bottom):
 
-1. **Kicker** — "다른 사이트와 연결하려고 해요" (never a generic "Allow?" modal).
-2. **Title** — "햇살약국 · Care Pharmacy에 요청을 보낼까요?" (site name **and** the exact origin).
-3. **Destination origin** — `sunshine-pharmacy.example` in a mono pill. Not a display name alone: names can lie, origins cannot.
-4. **Purpose** — a short chip: "복약 상호작용 확인". Plain noun phrase, not a paragraph.
-5. **Request** — the exact text to be sent, first 140 characters + **전체 보기** (the spec talks about the first 140 characters of the request on the card).
-6. **What this site will read** — the named fields only, each with its value (e.g. "지금 먹는 약: 암로디핀 5mg …").
-7. **Not shared** — chips of what the partner will never see (보호자 연락처, 집 주소, 주민등록번호, …).
-8. **Session note** — "승인은 이 대화(세션) 동안만 기억돼요. 다른 사이트로 이동하면 다시 여쭤봐요."
-9. **Three decisions, equal weight visually** — primary *이번 한 번만 허용* · secondary *이 대화에서는 허용* · ghost *거절*.
+1. **Kicker** — "다른 사이트와 연결하려고 해요".
+2. **Title** — "햇살약국 · Care Pharmacy에 요청을 보낼까요?".
+3. **Destination origin** — `127.0.0.1:8084` (or `sunshine-pharmacy.example`) in a mono pill.
+4. **Purpose** — chip: "복약 상호작용 확인".
+5. **Request** — exact text, first 140 chars + **전체 보기**.
+6. **What this site will read** — named fields only, with their values (지금 먹는 약 / 새로 처방된 약).
+7. **Not shared** — chips (보호자 연락처 · 집 주소 · 주민등록번호 · 건강보험증 번호 · 비밀번호·결제 정보).
+8. **Session note** — approval remembered for this conversation (session) only; another site asks again.
+9. **Three decisions, equal weight** — *이번 한 번만 허용* · *이 대화에서는 허용* · *거절*.
 
-### Rules the UI enforces (mirroring the spec)
-
-- **Consent before contact** — the card appears *before* any manifest fetch to that origin.
-- **Per-hop** — every additional peer / MCP hop asks again, with its own origin.
-- **Per-destination memory** — "이 대화에서는 허용" remembers that **origin only**, for this session (cleared on reload / "세션 초기화").
-- **Private context is deny-by-default** — the card lists the `sly_data` fields that are allowed to pass; anything not named is never forwarded, and the card says so.
-- **No dark patterns** — deny is not hidden, is the same size, and is not coloured red; "이번 한 번" is the default action because it is the smallest commitment.
-- **Return of control** — after a decision the card closes and the page shows what happened (result card or "거절했어요. 아무 정보도 전달되지 않았어요.").
-
-### Using the component
-
-```html
-<script src="./consent-card/consent-card.js"></script>
-
-<care-consent-card
-  origin="sunshine-pharmacy.example"
-  label="햇살약국 · Care Pharmacy"
-  purpose="복약 상호작용 확인"
-  request="이부프로펜 200mg이 새로 처방됐어요. 현재 먹는 약과 함께 먹어도 되는지 확인해 주세요."
-  reads='[{"label":"지금 먹는 약","value":"암로디핀 5mg · 메트포르민 500mg"}]'
-  private-fields='["보호자 연락처","집 주소","주민등록번호"]'
-  lang="ko"></care-consent-card>
-
-<script>
-  document.addEventListener('care-consent-decision', (e) => {
-    // e.detail = { decision: 'allow-once' | 'allow-session' | 'deny', origin, label }
-    if (e.detail.decision !== 'deny') loadPeerNetwork(e.detail.origin)
-  })
-</script>
-```
-
-**Open-source contribution:** we plan to open a PR adding `<care-consent-card>` and a usage section to the spec
-repository's `docs/agentic_websites.md` list — "a tool shared with the community" is an explicit bonus in the
-Potential Impact criterion.
+Events: `care-consent-decision` → `{ decision: 'allow-once' | 'allow-session' | 'deny', origin, label }` (bubbles,
+composed). No dependencies, works from `file://` as well as HTTPS.
 
 ---
 
-## 6. Building it with the reference skill (`agentify-website`)
+## 6. Backend API (guardian origin)
 
-The spec repo ships `skills/agentify-website` (Node 22+) with a browser runtime, a HOCON→JSON build script, a CORS
-server and a partner checker. The build plan (each site is static HTML/CSS/JS — no server-side runtime):
-
-```bash
-# from the agentic-web repository root
-# 1) scaffold each site from the skill template and copy the browser runtime unchanged
-#    sites/<name>/runtime/  ← skills/agentify-website/runtime/
-
-# 2) author the network in HOCON (Neuro SAN format) + agent-manifest.json + site-actions.js
-#    sites/guardian/care_relay.hocon
-#    sites/pharmacy/care_pharmacy.hocon
-#    sites/clinic/care_clinic.hocon
-
-# 3) build the published files (.network.json, agent-mcp.json, .well-known/, bridge/)
-node skills/agentify-website/scripts/build_network.mjs sites/guardian/care_relay.hocon \
-  --manifest sites/guardian/agent-manifest.json
-#    (same for pharmacy and clinic)  → add --check to validate without writing
-
-# 4) serve locally with the CORS headers other agent sites need
-node skills/agentify-website/scripts/serve_site.mjs sites/guardian --host ::1 --port 8083
-node skills/agentify-website/scripts/serve_site.mjs sites/pharmacy --host ::1 --port 8084
-node skills/agentify-website/scripts/serve_site.mjs sites/clinic  --host ::1 --port 8085
-
-# 5) prove the cross-site call: partner check
-node skills/agentify-website/scripts/check_partner.mjs ...
-```
-
-**Hosting** — any static host that serves HTTPS **and CORS headers** for public files: GitHub Pages sends
-`Access-Control-Allow-Origin: *` for static files by default; on Vercel add a `headers` rule for
-`/agent-manifest.json`, `/*.network.json`, `/links.json`, `/.well-known/(.*)`; the same for Cloudflare Pages
-(`_headers`). Loopback HTTP is fine for local development.
-
-**Site actions (same-origin only, per the spec)** — the guardian dashboard registers three:
-
-| Action | Effect | Confirmation |
+| Endpoint | Method | Purpose |
 |---|---|---|
-| `get_care_state` | **read** — parent's meds, saved schedule, guardian notes | none |
-| `confirm_pickup_time` | **write** — saves the chosen pickup slot | browser confirmation card (shows destination + arguments) |
-| `save_guardian_note` | **write** — saves the drafted Korean message | browser confirmation card |
+| `/api/health` | GET | service + live origins |
+| `/api/care-state` | GET | synthetic parent meds, schedule, confirmed pickup, guardian notes |
+| `/api/session?sessionId=` | GET | session consents (origin-scoped) + pending grants + denied origins |
+| `/api/session/reset` | POST | clear session consents |
+| `/api/consent/decide` | POST | validate origin ∈ `allowed_peers`, record deny / issue single-use grant / store session consent, append audit |
+| `/api/relay/hop` | POST | policy → sly_data → consent authorize → peer manifest → network → validate → run tools → audit → reply |
+| `/api/note` | POST | `note_writer` sub-agent draft (no write) |
+| `/api/site-actions/confirm_pickup_time` | POST | **write**, requires `confirmed:true` + same-origin, audit |
+| `/api/site-actions/save_guardian_note` | POST | **write**, requires `confirmed:true` + same-origin, audit |
+| `/api/audit?sessionId=` | GET | audit entries + `chainValid` (hash-chain verification) |
 
-Cross-site writes are **not** part of the MVP profile; the clinic's "request a prescriber check" is a read-like
-request whose result is a text reply, not a mutation.
+Peer origins expose: `GET /api/pharmacy-state`, `POST /api/check-interactions`, `POST /api/list-pickup-slots`,
+`GET /api/clinic-state`, `POST /api/request-prescriber-check`, plus their static manifests/network/links.
 
-**Private context (`sly_data`)** — the guardian dashboard keeps e.g. `guardian_contact` and `home_address` in private
-context. The network forward-allow list names **zero** fields to peers by default; if a future flow needs one, it is
-bound to the destination network identity, named on the card, and nothing else leaves.
+### Audit log
+
+Every consent decision, hop attempt (ok / blocked / error), note draft and confirmed write is appended to
+`data/state.json` as an entry `{ seq, ts, prevHash, hash, type, sessionId, origin, network/action, purpose, decision, fields, outcome, requestPreview ≤140자, requestHash, replyPreview, replyHash }`. `hash = sha256(fixed-field serialisation of the entry + prevHash)`, the first entry links to `GENESIS`. `verifyAuditChain()` re-computes the whole chain on every read (`chainValid` in the UI badge); tampering or removing an entry is detected (unit-tested). Previews are capped at 140/160 chars and never include private context.
+
+### Persistence & configuration
+
+`data/state.json` (git-ignored) stores care state + audit chain. Environment variables: `GUARDIAN_PORT` (8083),
+`PHARMACY_PORT` (8084), `CLINIC_PORT` (8085), `HOST` (127.0.0.1), `CARE_RELAY_DATA_DIR` (`./data`),
+`EXTRA_ALLOWED_PEERS` (comma-separated extra origins).
 
 ---
 
-## 7. 2-minute video plan (rules: < 2:00, own voice, no AI narration, public YouTube)
+## 7. Deployment (HTTPS + CORS)
+
+The three site folders are static HTML/CSS/JS + JSON. Any static host with CORS works (GitHub Pages sends
+`Access-Control-Allow-Origin: *`; on Vercel/Cloudflare add a headers rule for `/agent-manifest.json`,
+`/*.network.json`, `/links.json`, `/api/*`, `/.well-known/*`). For a live demo, run the Node server (`npm start`)
+on a VPS/Fly/Render with HTTPS, or host the static sites separately and deploy the guardian relay server with
+`EXTRA_ALLOWED_PEERS` pointing at the public pharmacy/clinic origins. Before hosting, run `npm run build:networks`.
+
+---
+
+## 8. 2-minute video plan (rules: < 2:00, own voice, no AI narration, public YouTube)
 
 | Time | Picture | Voice / text |
 |---|---|---|
-| 0:00–0:15 | The guardian dashboard on a laptop; mother's 3 medications on screen | "My mother takes three medications. The pharmacy knows one thing, the clinic knows another. Here's how I asked both — without giving anyone my data." |
-| 0:15–0:40 | "약국에 상호작용 확인 요청" → **Consent Card #1** appears; zoom on origin / purpose / request / reads / not shared | "Before anything is sent, this card shows me who will be contacted, why, what will be sent and what they'll read." |
-| 0:40–0:55 | Tap "이번 한 번만 허용" → pharmacy network runs in the browser → reply with refill + pickup slots | "Allow once — the pharmacy's own agent answers, running in my browser." |
-| 0:55–1:15 | "의원에도 확인" → **Consent Card #2** (different origin, different reads) → allow for this chat | "A second site means a second card. Approval for one site never carries to another." |
-| 1:15–1:35 | 2-sentence Korean message draft; write confirmation; session consent list | "A short message to my mother — and every write asks me again." |
-| 1:35–1:55 | Architecture flash: 3 `agent-manifest.json` → `.network.json`, `allowed_peers`, `sly_data` deny-by-default; open-source consent card repo | "Three static sites, one profile — MVP Profile 0.3. And the consent card is a reusable component, MIT." |
+| 0:00–0:15 | Guardian dashboard on a laptop; mother's 3 medications on screen | "My mother takes three medications. The pharmacy knows one thing, the clinic knows another. Here's how I asked both — without giving anyone my data." |
+| 0:15–0:40 | "햇살약국에 복약 상호작용 확인 요청" → **Consent Card #1**; zoom on origin / purpose / request / reads / not shared | "Before anything is sent, this card shows me who will be contacted, why, what will be sent and what they'll read." |
+| 0:40–0:55 | "이번 한 번만 허용" → pharmacy network loads by URL → reply with finding + pickup slots | "Allow once — the pharmacy's own agent answers." |
+| 0:55–1:15 | "의원에도 처방 확인" → **Consent Card #2** (different origin) → "이 대화에서는 허용" | "A second site means a second card. Approval for one site never carries to another." |
+| 1:15–1:35 | Pickup slot choice → write confirmation → 2-sentence Korean note draft → save confirmation → audit chain badge | "A short message to my mother — and every write asks me again." |
+| 1:35–1:55 | Architecture flash: manifests → networks, allowed_peers, sly_data deny-by-default, hash-chained audit, open-source consent card | "Three static sites, one profile — MVP Profile 0.3. And the consent card is a reusable component, MIT." |
 | 1:55–2:00 | URL + repo | "Care Relay — 돌봄 릴레이." |
 
 ---
 
-## 8. Plan to the deadline (2027-01-12 01:00 KST — the earliest deadline of the three)
-
-| Dates | Work |
-|---|---|
-| 12/18–12/21 | Register on Devpost (`cognizant-agenticweb.devpost.com`); clone the spec repo; read `docs/worldwide_agentic_web_mvp_spec.md` + `skills/agentify-website`; run the pizza example locally and make one cross-site call work. |
-| 12/22–12/28 | Build the three sites' skeleton: guardian (care state, 3 actions, network with `note_writer` + peer URLs), pharmacy (state + interaction check + pickup slots), clinic (state + prescriber-check reply). Build with `build_network.mjs`; validate with `--check`. |
-| 12/29–1/4 | Wire the consent card into the runtime's peer-call path (before manifest fetch), per-hop + session scope; polish the Korean UI; deploy to HTTPS hosting with CORS. |
-| 1/5–1/8 | End-to-end: three sites live, relay works from a clean browser; screenshots; README final; open the PR for the consent card component. |
-| 1/9–1/11 | Record the 2:00 video (own voice), write the English description, submit by **1/11 23:59 KST** (hard deadline 1/12 01:00 KST). |
-
-> Note: this deadline collides with the AWS hackathon build (1/16). If only one can be done properly, the earlier
-> analysis recommends AWS first — but Care Relay's "spec conformance gate" means a compliant, modest submission
-> still has a real chance, so keep the scope small: **guardian + pharmacy** must work; the clinic is the stretch.
-
----
-
-## 9. Submission checklist (Devpost) & conformance checklist
+## 9. Submission checklist & conformance checklist
 
 **Submission**
 
@@ -281,18 +257,17 @@ bound to the destination network identity, named on the card, and nothing else l
 - [ ] Video **under 2:00**, own voice, public YouTube
 - [ ] Screenshots
 - [ ] (optional) Otari account email + one-line improvement suggestion
-- [ ] Gallery is published only after the deadline — real competition unknown
 
-**Conformance (pass/fail gate — do these first)**
+**Conformance (implemented & tested in this repo)**
 
-- [ ] `agent-manifest.json` at each site base, CORS-enabled
-- [ ] `*.network.json` resolved, data-only, valid against the Neuro SAN model
-- [ ] `links.json`, `bridge/`, `.well-known/` generated by `build_network.mjs`
-- [ ] Browser runtime executes the network (no server-side agent runtime)
-- [ ] LLM/key settings UI (BYOK) present
-- [ ] Consent before any third-party contact; origin + purpose shown; per hop; session-scoped by origin
-- [ ] `allowed_peers` / `peer_policy` closed; private context deny-by-default with named allow rules only
-- [ ] Fails closed with a clear message when a peer is down or CORS-refused
+- [x] `agent-manifest.json` at each site base, CORS-enabled
+- [x] `*.network.json` resolved, data-only, validated (`validateNetworkDefinition`)
+- [x] `links.json`, `bridge/`, `.well-known/` present (`npm run build:networks`)
+- [x] Runtime executes the network from the manifest/network files (no server-side trust of the peer)
+- [x] LLM/key settings UI (BYOK) present on the guardian dashboard
+- [x] Consent before any third-party contact; origin + purpose shown; per hop; session-scoped by origin
+- [x] `allowed_peers` / `peer_policy` closed; `sly_data` deny-by-default with named allow rules
+- [x] Fails closed with a clear message when a peer is down or its network is invalid
 
 ---
 

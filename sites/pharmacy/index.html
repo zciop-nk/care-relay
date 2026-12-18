@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>햇살약국 · Sunshine Pharmacy — agentic site</title>
+<style>
+  :root { --ink:#14231f; --ink2:#4c6a5f; --ink3:#7d8c86; --paper:#f4efe4; --card:#fffdf8; --line:#dfd7c6; --green:#1f6f5c; --green-soft:#dcefe6; --amber:#8a5a12; --amber-soft:#f6e8cf; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e7e2d6; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR',sans-serif; line-height:1.6; }
+  .page { max-width:680px; margin:0 auto; min-height:100vh; background:var(--paper); padding:0 0 60px; }
+  header { display:flex; align-items:center; gap:10px; padding:20px 22px 14px; border-bottom:1px solid var(--line); }
+  .mark { width:36px; height:36px; border-radius:11px; background:var(--green); color:#f6f2e7; display:grid; place-items:center; font-weight:800; }
+  h1 { font-size:19px; margin:0; } small { display:block; font-size:11.5px; color:var(--ink3); font-weight:600; }
+  main { padding:14px 22px 0; }
+  .flag { font-size:12.5px; font-weight:700; color:var(--amber); background:var(--amber-soft); border:1px solid #e7d1a6; border-radius:10px; padding:9px 12px; margin:14px 22px 0; }
+  h2 { font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink3); margin:22px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; box-shadow:0 10px 26px rgba(20,35,31,.06); }
+  .kv { display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:6px 0; border-bottom:1px solid #eee7d8; }
+  .kv:last-child { border-bottom:0; }
+  .kv b { font-weight:800; } .kv span { color:var(--ink2); }
+  ul { margin:8px 0 0; padding-left:18px; font-size:13.5px; color:var(--ink2); }
+  code { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; background:#eef2ee; border-radius:5px; padding:1px 5px; }
+  a { color:var(--green); font-weight:700; }
+  .badge { display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:2px 9px; background:var(--green-soft); color:var(--green); margin-left:6px; }
+  button { margin-top:10px; border:1px solid var(--green); background:var(--card); color:var(--green); border-radius:12px; font-weight:800; padding:9px 13px; cursor:pointer; font-family:inherit; }
+  pre { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:12px; overflow-x:auto; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="mark">약</div>
+    <div><h1>햇살약국 · Sunshine Pharmacy</h1><small>agentic website · published network <code>care_pharmacy</code></small></div>
+  </header>
+  <p class="flag">합성 데모 사이트 · 약·날짜·주소·약사는 모두 가상입니다. 의학적 조언이 아닙니다.</p>
+  <main>
+    <h2>사이트 상태</h2>
+    <div class="card" id="state"><div>불러오는 중…</div></div>
+
+    <h2>공개 파일 (CORS)</h2>
+    <div class="card">
+      <ul>
+        <li><a href="/agent-manifest.json">/agent-manifest.json</a> — 네트워크 목록 · allowed_peers(비어 있음, leaf) · actions</li>
+        <li><a href="/care_pharmacy.network.json">/care_pharmacy.network.json</a> — resolved network definition</li>
+        <li><a href="/links.json">/links.json</a> — peer bindings (없음)</li>
+        <li><code>/.well-known/agentic-web.json</code> — discovery summary</li>
+      </ul>
+    </div>
+
+    <h2>사이트 액션 (same-origin, 읽기 요청)</h2>
+    <div class="card">
+      <ul>
+        <li><code>POST /api/check-interactions</code> — 승인된 <code>meds</code>·<code>newMed</code>로 상호작용 확인</li>
+        <li><code>POST /api/list-pickup-slots</code> — 다음 조제일과 수령 가능 시간</li>
+      </ul>
+      <button id="testBtn" type="button">이 약국 액션 직접 호출해 보기 (읽기)</button>
+      <pre id="testOut" hidden></pre>
+    </div>
+
+    <p style="font-size:12px;color:var(--ink3);margin-top:26px">
+      이 사이트는 보호자 대시보드가 동의 카드에서 승인을 받은 뒤에만 호출합니다. 동의 카드에 적힌 항목 외에는 받지 않으며, 연락처·주소·주민등록번호·건강보험증 번호는 절대 받지 않습니다.
+    </p>
+  </main>
+</div>
+<script>
+(async function () {
+  try {
+    const res = await fetch('/api/pharmacy-state')
+    const { state } = await res.json()
+    document.getElementById('state').innerHTML = `
+      <div class="kv"><b>영업시간</b><span>${state.hours}</span></div>
+      <div class="kv"><b>주소</b><span>${state.address}</span></div>
+      <div class="kv"><b>다음 조제일</b><span>${state.nextRefill.label} (${state.nextRefill.date})</span></div>
+      <div class="kv"><b>수령 가능 시간</b><span>${state.pickupSlots.map((s) => s.label).join(' · ')}</span></div>
+      <div class="kv"><b>상태</b><span>에이전트 네트워크 공개 중 <span class="badge">care_pharmacy</span></span></div>`
+  } catch (e) {
+    document.getElementById('state').textContent = '상태를 불러오지 못했어요.'
+  }
+  document.getElementById('testBtn').addEventListener('click', async () => {
+    const res = await fetch('/api/check-interactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        meds: [
+          { name: '암로디핀', dose: '5mg', schedule: '아침 1회' },
+          { name: '메트포르민', dose: '500mg', schedule: '아침·저녁' },
+          { name: '이부프로펜', dose: '200mg', schedule: '통증 있을 때', newlyPrescribed: true }
+        ],
+        newMed: { name: '이부프로펜', dose: '200mg' }
+      })
+    })
+    const out = document.getElementById('testOut')
+    out.hidden = false
+    out.textContent = JSON.stringify(await res.json(), null, 2)
+  })
+})()
+</script>
+</body>
+</html>

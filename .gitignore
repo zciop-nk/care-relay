@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# runtime state written by the local relay server
+data/state.json
+data/state.json.tmp
+data/audit.json
+
+# environment / secrets
+.env
+.env.local
+.env.*.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log

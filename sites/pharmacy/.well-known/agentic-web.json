@@ -1,0 +1,31 @@
+{
+  "site": "pharmacy",
+  "spec": "open-agentic-web-mvp-0.3",
+  "brand": "햇살약국 · Sunshine Pharmacy",
+  "networks": [
+    {
+      "name": "care_pharmacy",
+      "front_man": "care_pharmacy",
+      "hocon": "./care_pharmacy.network.json"
+    }
+  ],
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf peer site: it contacts no other site."
+  },
+  "sly_data": {
+    "default": "deny",
+    "accept": [
+      "meds",
+      "newMed"
+    ],
+    "note": "Only the fields named on the guardian's consent card are accepted. Contact details, addresses, resident registration numbers and insurance IDs are never accepted."
+  },
+  "actions": [
+    "pharmacy_check_interactions",
+    "pharmacy_list_pickup_slots"
+  ],
+  "generated_by": "scripts/build-networks.mjs"
+}
