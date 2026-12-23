@@ -82,6 +82,29 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .foot { padding: 0 22px; margin-top: 26px; font-size: 12px; color: var(--ink3); line-height: 1.6; }
 .foot code { font-family: ui-monospace, Menlo, monospace; }
 
+/* language switch */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--card); padding: 2px; gap: 2px; }
+.lang-btn { min-height: 30px; padding: 3px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--ink2); font-size: 12px; font-weight: 800; }
+.lang-btn.active { background: var(--green); color: #fffdf8; }
+
+/* security demo card (integrity + prompt injection) */
+.security-card .integrity-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.integrity-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; max-height: 190px; overflow-y: auto; }
+.integrity-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; background: #faf7ef; border: 1px solid #eee7d8; border-radius: 8px; padding: 4px 8px; }
+.integrity-list li.bad { background: var(--red-soft); border-color: #e6bfb8; }
+.integrity-name { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: var(--ink2); word-break: break-all; flex: 1; }
+.integrity-list code { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--ink3); }
+.integrity-list .integrity-mark { font-weight: 900; font-size: 14px; line-height: 1; min-width: 16px; text-align: center; }
+.integrity-list .okmark { color: var(--green); }
+.integrity-list .badmark { color: var(--red); }
+.integrity-reason { flex-basis: 100%; font-size: 11px; color: var(--red); font-weight: 700; }
+.security-actions { display: grid; gap: 6px; }
+.security-actions button { min-height: 38px; padding: 7px 10px; font-size: 12.5px; border-radius: 10px; }
+button.warn { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); font-weight: 800; }
+.integrity-note { margin-top: 9px; font-size: 11.5px; font-weight: 700; color: #14402f; background: var(--green-soft); border: 1px solid #bfdccf; border-radius: 9px; padding: 7px 9px; }
+.integrity-note[hidden] { display: none; }
+.tag.blocked_injection { background: var(--red-soft); color: var(--red); }
+
 /* write confirmation modal */
 .modal-overlay { position: fixed; inset: 0; z-index: 8000; background: rgba(16, 26, 24, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .modal-overlay[hidden] { display: none; }

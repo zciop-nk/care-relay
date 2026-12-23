@@ -27,5 +27,14 @@
     "pharmacy_check_interactions",
     "pharmacy_list_pickup_slots"
   ],
+  "integrity": {
+    "algorithm": "sha256",
+    "canonicalization": "sorted-keys-json-v1",
+    "pinned_in": "sites/guardian/integrity.json",
+    "sha256": {
+      "agent-manifest.json": "9d3141d188338c9ebc0fda5c938df88fb4e6ce23a8ec3586d6dcd661e2b05c0d",
+      "care_pharmacy.network.json": "fc44fd285a996ca1a53a4bee73c5088b5d838c69aee514de1a190f0b80975c92"
+    }
+  },
   "generated_by": "scripts/build-networks.mjs"
 }

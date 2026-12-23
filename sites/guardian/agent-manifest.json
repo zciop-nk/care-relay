@@ -38,6 +38,12 @@
       "care_clinic": ["meds", "newMed"]
     }
   },
+  "integrity": {
+    "algorithm": "sha256",
+    "canonicalization": "sorted-keys-json-v1",
+    "record": "./integrity.json",
+    "note": "npm run build:networks pins the SHA-256 of every agent-manifest.json and *.network.json in integrity.json. The relay verifies each peer file against its pin before use and fails closed on mismatch (integrity_mismatch)."
+  },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
     "network": "care_relay",

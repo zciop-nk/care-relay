@@ -2,7 +2,7 @@
 // Persists to <dataDir>/state.json when dataDir is given; in-memory otherwise.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CARE_STATE, DISCLAIMER, PICKUP_SLOTS } from '../shared/data.mjs'
+import { CARE_STATE, DISCLAIMER, DISCLAIMER_EN, PICKUP_SLOTS } from '../shared/data.mjs'
 import { appendAuditEntry, verifyAuditChain } from '../shared/policy.mjs'
 
 function clone(x) {
@@ -41,7 +41,7 @@ export function createRelayStore({ dataDir = null, now = () => new Date() } = {}
   return {
     getCareState() {
       const s = load()
-      return { ...clone(s.careState), disclaimer: DISCLAIMER }
+      return { ...clone(s.careState), disclaimer: DISCLAIMER, disclaimerEn: DISCLAIMER_EN }
     },
 
     confirmPickupTime(slotId) {
@@ -51,8 +51,11 @@ export function createRelayStore({ dataDir = null, now = () => new Date() } = {}
       s.careState.pickupConfirmed = {
         slotId: slot.id,
         label: slot.label,
+        labelEn: slot.labelEn || slot.label,
         day: slot.day,
+        dayEn: slot.dayEn || slot.day,
         window: slot.window,
+        windowEn: slot.windowEn || slot.window,
         confirmedAt: now().toISOString(),
       }
       save()

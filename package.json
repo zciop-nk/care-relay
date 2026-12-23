@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "돌봄 릴레이 (Care Relay) — three agentic sites (guardian dashboard, pharmacy, clinic) with per-hop consent cards, scoped consent, sly_data deny-by-default and a hash-chained audit log. Open Agentic Web MVP Profile 0.3.",
+  "description": "돌봄 릴레이 (Care Relay) — three agentic sites (guardian dashboard, pharmacy, clinic) with per-hop consent cards, scoped consent, sly_data deny-by-default, SHA-256 integrity pins (fail-closed), prompt-injection defense demo, KO/EN UI and a hash-chained audit log. Open Agentic Web MVP Profile 0.3.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

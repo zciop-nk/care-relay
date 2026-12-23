@@ -119,8 +119,10 @@ export function filterForwardContext({ careState, fields, networkName, slyPolicy
 
   const meds = (careState?.meds || []).map((m) => ({
     name: m.name,
+    nameEn: m.nameEn,
     dose: m.dose,
     schedule: m.schedule,
+    scheduleEn: m.scheduleEn,
     newlyPrescribed: Boolean(m.newlyPrescribed),
   }))
   const data = {}

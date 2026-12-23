@@ -3,51 +3,46 @@
 // - Consent is per hop and remembered per origin for this session only.
 // - Reads are deny-by-default (sly_data); the card names the exact fields.
 // - Same-origin writes always ask with the browser confirmation modal.
-// - Every consent, hop and write lands in the hash-chained audit log.
+// - Every consent, hop, integrity check, blocked injection and write lands in the hash-chained audit log.
+// - KO / EN language switch (English is the default for non-Korean browsers).
+import { STRINGS, detectLang, t } from './i18n.js'
+
 const $ = (id) => document.getElementById(id)
 
-const PRIVATE_FIELDS = ['보호자 연락처', '집 주소', '주민등록번호', '건강보험증 번호', '비밀번호 · 결제 정보']
-
-const ERROR_TEXT = {
-  consent_required: '동의가 필요해요. 먼저 동의 카드에서 허용해 주세요.',
-  peer_not_allowed: '이 사이트는 지금 허용된 파트너(agent-manifest allowed_peers)가 아니에요.',
-  grant_used: '이미 사용한 1회 승인이에요. 다시 허용해 주세요.',
-  grant_expired: '승인이 만료됐어요. 다시 허용해 주세요.',
-  grant_origin_mismatch: '승인한 사이트와 다른 곳으로 보내려 해서 막았어요.',
-  invalid_grant: '승인 정보를 찾지 못했어요.',
-  read_not_allowed: '동의 카드에 적히지 않은 항목은 보낼 수 없어요. (허용된 항목만 전달)',
-  fields_required: '동의 카드에 읽을 항목을 먼저 적어 주세요.',
-  private_info_in_request: '요청에 연락처·주소 같은 개인정보가 들어가 보낼 수 없어요.',
-  peer_unavailable: '상대 사이트에 연결하지 못했어요. 아무 정보도 추측하지 않았어요.',
-  invalid_peer_manifest: '상대 사이트의 agent-manifest.json을 검증하지 못해 연결하지 않았어요.',
-  invalid_peer_network: '상대 사이트의 공개 네트워크 정의가 올바르지 않아 응답하지 않았어요.',
-  network_not_published: '상대 사이트가 그 네트워크를 공개하지 않았어요.',
-  network_origin_mismatch: '상대 사이트가 다른 origin의 네트워크를 가리켜 연결하지 않았어요.',
-  confirmation_required: '확인을 눌러야 저장돼요.',
-  cross_origin_write_forbidden: '다른 사이트에서는 쓰기 요청을 할 수 없어요.',
-  unknown_slot: '알 수 없는 수령 시간이에요.',
-  note_too_long: '메모는 300자 이하로 적어 주세요.',
-}
-
-function friendly(code) {
-  return ERROR_TEXT[code] || code || '알 수 없는 오류가 발생했어요.'
+const PRIVATE_FIELDS = {
+  ko: ['보호자 연락처', '집 주소', '주민등록번호', '건강보험증 번호', '비밀번호 · 결제 정보'],
+  en: ['Guardian contact', 'Home address', 'Resident ID', 'Insurance ID', 'Passwords · payment details'],
 }
 
 const state = {
+  lang: 'ko',
   sessionId: null,
   careState: null,
+  links: null,
   session: null,
   audit: null,
+  integrity: null,
   pendingConsent: null,
   pendingConfirm: null,
   lastFacts: null,
+  lastHop: null,
   busy: false,
 }
 
+const T = (key, vars) => t(state.lang, key, vars)
+
+function friendly(code) {
+  if (!code) return T('error.unknown')
+  const key = `error.${code}`
+  if ((STRINGS[state.lang] && STRINGS[state.lang][key]) || STRINGS.ko[key]) return T(key)
+  return code
+}
+
 async function api(path, body) {
-  const init = body === undefined
-    ? { method: 'GET' }
-    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+  const init =
+    body === undefined
+      ? { method: 'GET' }
+      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
   try {
     const res = await fetch(path, init)
     const json = await res.json().catch(() => ({}))
@@ -79,7 +74,7 @@ function addReplyBubble(label, host, scope, reply, byokNote) {
   who.appendChild(document.createTextNode(label))
   const code = el('code', '', host)
   who.appendChild(code)
-  const scopeChip = el('span', `scope ${scope === 'once' ? 'once' : ''}`, scope === 'session' ? '세션 허용' : '이번 한 번')
+  const scopeChip = el('span', `scope ${scope === 'once' ? 'once' : ''}`, scope === 'session' ? T('scope.session') : T('scope.once'))
   who.appendChild(scopeChip)
   div.appendChild(who)
   div.appendChild(el('div', '', reply))
@@ -92,19 +87,80 @@ function addReplyBubble(label, host, scope, reply, byokNote) {
 }
 
 // ---------------------------------------------------------------------------
+// language (KO / EN)
+// ---------------------------------------------------------------------------
+function initLang() {
+  let stored = null
+  try {
+    stored = localStorage.getItem('careRelay.lang')
+  } catch {
+    /* ignore */
+  }
+  const query = new URLSearchParams(location.search).get('lang')
+  state.lang = detectLang({ query, stored, navigatorLang: navigator.language })
+}
+
+function updateLangButtons() {
+  for (const b of document.querySelectorAll('[data-lang-btn]')) {
+    const active = b.getAttribute('data-lang-btn') === state.lang
+    b.classList.toggle('active', active)
+    b.setAttribute('aria-pressed', active ? 'true' : 'false')
+  }
+}
+
+function applyLanguage() {
+  document.documentElement.lang = state.lang
+  document.title = T('doc.title')
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    node.textContent = T(node.getAttribute('data-i18n'))
+  }
+  for (const node of document.querySelectorAll('[data-i18n-html]')) {
+    node.innerHTML = T(node.getAttribute('data-i18n-html'))
+  }
+  for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
+    node.setAttribute('placeholder', T(node.getAttribute('data-i18n-placeholder')))
+  }
+  const langSwitch = $('langSwitch')
+  if (langSwitch) langSwitch.setAttribute('aria-label', T('lang.label'))
+  updateLangButtons()
+}
+
+function setLang(lang) {
+  state.lang = lang === 'en' ? 'en' : 'ko'
+  try {
+    localStorage.setItem('careRelay.lang', state.lang)
+  } catch {
+    /* ignore */
+  }
+  try {
+    const url = new URL(location.href)
+    url.searchParams.set('lang', state.lang)
+    history.replaceState(null, '', url)
+  } catch {
+    /* ignore */
+  }
+  applyLanguage()
+  $('integrityNote').hidden = true
+  if (state.careState) renderCareState()
+  if (state.session) renderSession()
+  if (state.audit) renderAudit()
+  if (state.integrity) renderIntegrity()
+}
+
+// ---------------------------------------------------------------------------
 // consent card
 // ---------------------------------------------------------------------------
 function askConsent(spec) {
   return new Promise((resolve) => {
     state.pendingConsent = { resolve }
     const card = $('consentCard')
-    card.setAttribute('lang', 'ko')
+    card.setAttribute('lang', state.lang)
     card.setAttribute('origin', new URL(spec.origin).host)
     card.setAttribute('label', spec.label)
     card.setAttribute('purpose', spec.purpose)
     card.setAttribute('request', spec.request)
     card.setAttribute('reads', JSON.stringify(spec.reads || []))
-    card.setAttribute('private-fields', JSON.stringify(PRIVATE_FIELDS))
+    card.setAttribute('private-fields', JSON.stringify(PRIVATE_FIELDS[state.lang]))
     card.hidden = false
   })
 }
@@ -182,11 +238,7 @@ async function maybeRephrase(reply) {
         model,
         temperature: 0.2,
         messages: [
-          {
-            role: 'system',
-            content:
-              '너는 돌봄 도우미야. 아래 상대 사이트 응답의 사실만 그대로 유지해서 한국어 해요체 2문장 이내로 다듬어 줘. 새로운 약·날짜·수치를 추가하지 말고, 의학적 조언을 덧붙이지 마. 마지막에 (합성 데모 응답)을 붙여.',
-          },
+          { role: 'system', content: T('byok.rephrasePrompt') },
           { role: 'user', content: reply },
         ],
       }),
@@ -203,6 +255,23 @@ async function maybeRephrase(reply) {
 // ---------------------------------------------------------------------------
 // rendering
 // ---------------------------------------------------------------------------
+function medLine(m) {
+  if (state.lang === 'en') return `${m.nameEn || m.name} ${m.dose} (${m.scheduleEn || m.schedule})`
+  return `${m.name} ${m.dose} (${m.schedule})`
+}
+
+function entityLabel(entity) {
+  return state.lang === 'en' ? entity.labelEn || entity.label : entity.label
+}
+
+function slotLabel(slot) {
+  return state.lang === 'en' ? slot.labelEn || slot.label : slot.label
+}
+
+function slotWindow(slot) {
+  return state.lang === 'en' ? slot.windowEn || slot.window : slot.window
+}
+
 function renderCareState() {
   const card = $('medsCard')
   const cs = state.careState
@@ -210,32 +279,42 @@ function renderCareState() {
   card.innerHTML = ''
   for (const m of cs.meds) {
     const row = el('div', 'med')
-    const left = el('b', '', `${m.name} ${m.dose}`)
-    if (m.newlyPrescribed) left.appendChild(el('span', 'new-tag', '새 처방'))
+    const left = el('b', '', state.lang === 'en' ? `${m.nameEn || m.name} ${m.dose}` : `${m.name} ${m.dose}`)
+    if (m.newlyPrescribed) left.appendChild(el('span', 'new-tag', T('med.newTag')))
     row.appendChild(left)
-    row.appendChild(el('span', '', m.schedule))
+    row.appendChild(el('span', '', state.lang === 'en' ? m.scheduleEn || m.schedule : m.schedule))
     card.appendChild(row)
   }
-  const sched = el('div', 'empty', `다음 조제일 ${cs.schedule.nextRefillLabel} · 다음 외래 ${cs.schedule.nextAppointment}`)
+  const sched = el(
+    'div',
+    'empty',
+    T('med.scheduleLine', {
+      refill: state.lang === 'en' ? cs.schedule.nextRefillLabelEn || cs.schedule.nextRefillLabel : cs.schedule.nextRefillLabel,
+      appointment:
+        state.lang === 'en' ? cs.schedule.nextAppointmentEn || cs.schedule.nextAppointment : cs.schedule.nextAppointment,
+    }),
+  )
   sched.style.marginTop = '8px'
   card.appendChild(sched)
   if (cs.pickupConfirmed) {
-    card.appendChild(el('div', 'pickup-banner', `✓ 수령 시간 저장됨: ${cs.pickupConfirmed.label} (${cs.pickupConfirmed.window})`))
+    const p = cs.pickupConfirmed
+    card.appendChild(el('div', 'pickup-banner', T('med.pickupBanner', { label: slotLabel(p), window: slotWindow(p) })))
   }
   if (cs.guardianNotes?.length) {
-    const note = el('div', 'pickup-banner', `보호자 메모 ${cs.guardianNotes.length}건 · 최근: “${cs.guardianNotes[cs.guardianNotes.length - 1].text}”`)
-    card.appendChild(note)
+    const lastNote = cs.guardianNotes[cs.guardianNotes.length - 1]
+    card.appendChild(el('div', 'pickup-banner', T('med.noteBanner', { count: cs.guardianNotes.length, text: lastNote.text })))
   }
 }
 
 function renderSession() {
   const pill = $('sessionPill')
-  pill.textContent = `세션 ${state.sessionId.slice(0, 8)}…`
+  pill.removeAttribute('data-i18n')
+  pill.textContent = T('session.pill', { id: state.sessionId.slice(0, 8) })
   const card = $('consentsCard')
   card.innerHTML = ''
   const consents = state.session?.consents || []
   if (consents.length === 0) {
-    card.appendChild(el('div', 'empty', '아직 허용한 사이트가 없어요.'))
+    card.appendChild(el('div', 'empty', T('consents.empty')))
   } else {
     for (const c of consents) {
       const chip = el('span', 'consent-chip')
@@ -245,9 +324,15 @@ function renderSession() {
       card.appendChild(chip)
     }
   }
-  const note = el('div', 'empty', '승인은 이 대화(세션) 동안만 · 사이트(origin)마다 따로 기억돼요.')
+  const note = el('div', 'empty', T('consents.note'))
   note.style.marginTop = '8px'
   card.appendChild(note)
+}
+
+function auditTypeLabel(type) {
+  const key = `audit.type.${type}`
+  if ((STRINGS[state.lang] && STRINGS[state.lang][key]) || STRINGS.ko[key]) return T(key)
+  return type
 }
 
 function renderAudit() {
@@ -255,51 +340,98 @@ function renderAudit() {
   if (!a) return
   const badge = $('chainBadge')
   badge.className = `badge ${a.chainValid ? 'ok' : 'bad'}`
-  badge.textContent = a.chainValid ? '해시 체인 검증됨 ✓' : `체인 오류: ${a.verification?.reason || 'invalid'}`
-  $('auditTotal').textContent = `세션 ${a.entries.length}건 / 전체 ${a.total}건`
+  badge.textContent = a.chainValid ? T('audit.badgeOk') : T('audit.badgeBad', { reason: a.verification?.reason || 'invalid' })
+  $('auditTotal').textContent = T('audit.total', { session: a.entries.length, total: a.total })
   const list = $('auditList')
   list.innerHTML = ''
   if (!a.entries.length) {
-    list.appendChild(el('li', 'empty', '아직 기록이 없어요.'))
+    list.appendChild(el('li', 'empty', T('audit.empty')))
     return
   }
   for (const e of [...a.entries].reverse()) {
     const li = el('li')
     const r1 = el('div', 'row1')
-    r1.appendChild(el('span', '', `#${e.seq} ${e.type === 'consent' ? '동의' : e.type === 'hop' ? '요청' : e.type === 'write' ? '저장' : e.type}`))
+    r1.appendChild(el('span', '', `#${e.seq} ${auditTypeLabel(e.type)}`))
     const tagClass = e.outcome === 'ok' || e.outcome === 'allowed' ? e.type : e.outcome === 'denied' ? 'denied' : e.outcome
     r1.appendChild(el('span', `tag ${tagClass}`, `${e.decision || ''} · ${e.outcome}`))
     li.appendChild(r1)
     const r2 = el('div', 'row2')
     const where = e.network ? `${e.network}` : e.action ? e.action : ''
-    r2.textContent = `${where}${e.origin ? ' @ ' + (() => { try { return new URL(e.origin).host } catch { return e.origin } })() : ''}${e.fields?.length ? ' · 읽음: ' + e.fields.join(', ') : ''}${e.error ? ' · ' + e.error : ''}`
+    let host = ''
+    if (e.origin) {
+      try {
+        host = new URL(e.origin).host
+      } catch {
+        host = e.origin
+      }
+    }
+    r2.textContent = `${where}${host ? ' @ ' + host : ''}${e.fields?.length ? ' · ' + T('audit.fields') + e.fields.join(', ') : ''}${e.error ? ' · ' + e.error : ''}`
     li.appendChild(r2)
     const r3 = el('div', 'row2')
     r3.appendChild(el('code', '', `${String(e.hash || '').slice(0, 12)}…`))
-    r3.appendChild(document.createTextNode(` · ${new Date(e.ts).toLocaleTimeString('ko-KR')}`))
-    if (e.requestPreview) r3.appendChild(document.createTextNode(` · “${e.requestPreview.slice(0, 48)}${e.requestPreview.length > 48 ? '…' : ''}”`))
+    r3.appendChild(document.createTextNode(` · ${new Date(e.ts).toLocaleTimeString(state.lang === 'en' ? 'en-US' : 'ko-KR')}`))
+    if (e.requestPreview) {
+      r3.appendChild(document.createTextNode(` · “${e.requestPreview.slice(0, 48)}${e.requestPreview.length > 48 ? '…' : ''}”`))
+    }
     li.appendChild(r3)
     list.appendChild(li)
   }
 }
 
+function renderIntegrity() {
+  const integ = state.integrity
+  const badge = $('integrityBadge')
+  const summary = $('integritySummary')
+  const list = $('integrityList')
+  if (!integ || !integ.artifacts) {
+    badge.className = 'badge'
+    badge.textContent = T('integrity.checking')
+    return
+  }
+  badge.className = `badge ${integ.verified ? 'ok' : 'bad'}`
+  badge.textContent = integ.verified ? T('integrity.badgeOk') : T('integrity.badgeBad')
+  const okCount = integ.artifacts.filter((a) => a.ok).length
+  summary.textContent = T('integrity.summary', { ok: okCount, total: integ.artifacts.length })
+  list.innerHTML = ''
+  for (const a of integ.artifacts) {
+    const li = el('li', a.ok ? 'ok' : 'bad')
+    li.appendChild(el('span', 'integrity-name', a.key))
+    li.appendChild(el('code', '', a.actualSha256 ? `${a.actualSha256.slice(0, 10)}…` : '—'))
+    li.appendChild(el('span', `integrity-mark ${a.ok ? 'okmark' : 'badmark'}`, a.ok ? '✓' : '✗'))
+    if (!a.ok && a.reason) li.appendChild(el('div', 'integrity-reason', a.reason))
+    list.appendChild(li)
+  }
+}
+
 async function refreshAll() {
-  const [care, sess, audit] = await Promise.all([
+  const [care, sess, audit, integ] = await Promise.all([
     api('/api/care-state'),
     api(`/api/session?sessionId=${encodeURIComponent(state.sessionId)}`),
     api(`/api/audit?sessionId=${encodeURIComponent(state.sessionId)}`),
+    api('/api/integrity'),
   ])
   if (care.json?.ok) state.careState = care.json.careState
   if (sess.json?.ok) state.session = sess.json.session
   if (audit.json?.ok) state.audit = audit.json
+  if (integ.json?.ok) state.integrity = integ.json
   renderCareState()
   renderSession()
   renderAudit()
+  renderIntegrity()
 }
 
 function setBusy(busy) {
   state.busy = busy
-  for (const id of ['btnPharmacy', 'btnClinic', 'btnRefill', 'btnNote', 'chatSend']) {
+  for (const id of [
+    'btnPharmacy',
+    'btnClinic',
+    'btnRefill',
+    'btnNote',
+    'chatSend',
+    'btnVerifyIntegrity',
+    'btnTamper',
+    'btnInjection',
+  ]) {
     const b = $(id)
     if (b) b.disabled = busy
   }
@@ -316,7 +448,7 @@ async function runHop(spec) {
     const remembered = (state.session?.consents || []).some((c) => c.origin === spec.origin)
     let grantId = null
     if (!remembered) {
-      addMessage('system', `${spec.label}에 연결하기 전에 동의 카드를 먼저 보여 드릴게요.`)
+      addMessage('system', T('chat.connecting', { label: spec.label }))
       const detail = await askConsent(spec)
       if (detail.decision === 'deny') {
         await api('/api/consent/decide', {
@@ -327,7 +459,7 @@ async function runHop(spec) {
           request: spec.request,
           label: spec.label,
         })
-        addMessage('system', '거절했어요. 아무 정보도 전달되지 않았어요.')
+        addMessage('system', T('chat.denied'))
         await refreshAll()
         return null
       }
@@ -341,13 +473,13 @@ async function runHop(spec) {
         label: spec.label,
       })
       if (!decRes.json?.ok) {
-        addMessage('error', `동의를 기록하지 못했어요: ${friendly(decRes.json?.error)}`)
+        addMessage('error', T('chat.consentFailed', { error: friendly(decRes.json?.error) }))
         await refreshAll()
         return null
       }
       if (decision === 'allow-once') grantId = decRes.json.grantId
     } else {
-      addMessage('system', `이 대화에서는 이미 ${new URL(spec.origin).host}을(를) 허용해 두었어요. 새 카드 없이 이어가요.`)
+      addMessage('system', T('chat.remembered', { host: new URL(spec.origin).host }))
     }
 
     const hopRes = await api('/api/relay/hop', {
@@ -359,9 +491,10 @@ async function runHop(spec) {
       fields: spec.fields,
       grantId: grantId || undefined,
       label: spec.label,
+      lang: state.lang,
     })
     if (!hopRes.json?.ok) {
-      addMessage('error', `요청을 보내지 못했어요: ${friendly(hopRes.json?.error)}`)
+      addMessage('error', T('chat.hopFailed', { error: friendly(hopRes.json?.error) }))
       await refreshAll()
       return null
     }
@@ -375,7 +508,7 @@ async function runHop(spec) {
       new URL(spec.origin).host,
       result.consentScope,
       byok.text,
-      byok.used ? '내 LLM(BYOK)으로 표현만 다듬었어요. 사실은 상대 사이트 응답 그대로예요.' : '',
+      byok.used ? T('byok.note') : '',
     )
     spec.after?.(result, bubble.actions)
     await refreshAll()
@@ -388,39 +521,39 @@ async function runHop(spec) {
 // ---------------------------------------------------------------------------
 // flows
 // ---------------------------------------------------------------------------
-function medLine(m) {
-  return `${m.name} ${m.dose} (${m.schedule})`
-}
-
 function interactionReads() {
   const cs = state.careState
-  const current = cs.meds.filter((m) => !m.newlyPrescribed).map(medLine).join(' · ')
+  const current = cs.meds
+    .filter((m) => !m.newlyPrescribed)
+    .map(medLine)
+    .join(' · ')
   const fresh = cs.meds.find((m) => m.newlyPrescribed)
   return [
-    { label: '지금 먹는 약', value: current || '없음' },
-    { label: '새로 처방된 약', value: fresh ? medLine(fresh) : '없음' },
+    { label: T('reads.currentMeds'), value: current || T('reads.none') },
+    { label: T('reads.newMed'), value: fresh ? medLine(fresh) : T('reads.none') },
   ]
 }
 
 function pharmacyInteraction() {
   const cs = state.careState
   if (!cs) return
+  const current = cs.meds
+    .filter((m) => !m.newlyPrescribed)
+    .map(medLine)
+    .join(', ')
   return runHop({
     origin: originOf('pharmacy'),
     networkPath: '/care_pharmacy',
-    label: cs.pharmacy.label,
-    purpose: '복약 상호작용 확인',
-    request: `어머니가 새로 처방받은 이부프로펜 200mg(통증 있을 때)과 현재 복용약(${cs.meds
-      .filter((m) => !m.newlyPrescribed)
-      .map(medLine)
-      .join(', ')})의 상호작용 확인을 부탁드려요.`,
+    label: entityLabel(cs.pharmacy),
+    purpose: T('purpose.pharmacyInteraction'),
+    request: T('request.pharmacyInteraction', { current }),
     reads: interactionReads(),
     fields: ['meds', 'newMed'],
     after(result, actions) {
-      const b1 = el('button', '', '푸른동네의원에도 처방 확인 요청')
+      const b1 = el('button', '', T('action.clinicNext'))
       b1.type = 'button'
       b1.addEventListener('click', clinicCheck)
-      const b2 = el('button', '', '다음 조제·수령 시간 확인')
+      const b2 = el('button', '', T('action.refillNext'))
       b2.type = 'button'
       b2.addEventListener('click', refillSlots)
       actions.append(b1, b2)
@@ -431,20 +564,21 @@ function pharmacyInteraction() {
 function clinicCheck() {
   const cs = state.careState
   if (!cs) return
+  const fresh = cs.meds.find((m) => m.newlyPrescribed)
+  const current = cs.meds.filter((m) => !m.newlyPrescribed)
   return runHop({
     origin: originOf('clinic'),
     networkPath: '/care_clinic',
-    label: cs.clinic.label,
-    purpose: '처방·복약 지도 확인',
-    request:
-      '어머니께 이부프로펜 200mg이 새로 처방됐는데, 현재 드시는 약(암로디핀 5mg, 메트포르민 500mg)과 함께 복용해도 괜찮은지 처방의 확인을 부탁드려요. 다음 외래 예약 전에 답을 받을 수 있을까요?',
+    label: entityLabel(cs.clinic),
+    purpose: T('purpose.clinicCheck'),
+    request: T('request.clinicCheck'),
     reads: [
-      { label: '새 처방', value: '이부프로펜 200mg (통증 있을 때)' },
-      { label: '현재 복용약', value: '암로디핀 5mg (아침 1회) · 메트포르민 500mg (아침·저녁)' },
+      { label: T('reads.newPrescription'), value: fresh ? medLine(fresh) : T('reads.none') },
+      { label: T('reads.currentMeds'), value: current.map(medLine).join(' · ') },
     ],
     fields: ['meds', 'newMed'],
     after(_result, actions) {
-      const b = el('button', '', '햇살약국에 복약 상호작용 확인 요청')
+      const b = el('button', '', T('action.pharmacyNext'))
       b.type = 'button'
       b.addEventListener('click', pharmacyInteraction)
       actions.append(b)
@@ -458,34 +592,36 @@ function refillSlots() {
   return runHop({
     origin: originOf('pharmacy'),
     networkPath: '/care_pharmacy',
-    label: cs.pharmacy.label,
-    purpose: '다음 조제·수령 시간 확인',
-    request: '다음 조제 날짜와 햇살약국에서 약을 받을 수 있는 시간을 알려 주세요.',
-    reads: [{ label: '지금 먹는 약', value: cs.meds.map(medLine).join(' · ') }],
+    label: entityLabel(cs.pharmacy),
+    purpose: T('purpose.refill'),
+    request: T('request.refill'),
+    reads: [{ label: T('reads.currentMeds'), value: cs.meds.map(medLine).join(' · ') }],
     fields: ['meds'],
     after(result, actions) {
       const slots = result.facts?.slots || []
       for (const slot of slots) {
-        const b = el('button', '', `${slot.label}로 받을게요`)
+        const b = el('button', '', T('action.pickSlot', { label: slotLabel(slot) }))
         b.type = 'button'
         b.addEventListener('click', () => confirmPickup(slot))
         actions.append(b)
       }
-      if (slots.length === 0) actions.append(el('span', 'empty', '수령 슬롯이 응답에 없었어요.'))
+      if (slots.length === 0) actions.append(el('span', 'empty', T('action.noSlots')))
     },
   })
 }
 
 async function confirmPickup(slot) {
   if (state.busy) return
+  const label = slotLabel(slot)
+  const win = slotWindow(slot)
   const ok = await confirmWrite({
-    title: '수령 시간을 저장할까요?',
-    sub: `${slot.label} (${slot.window})에 햇살약국에서 약을 받는 일정을 이 대시보드에 기록해요.`,
+    title: T('write.pickupTitle'),
+    sub: T('write.pickupSub', { label, window: win }),
     actionName: 'confirm_pickup_time',
-    args: { slotId: slot.id, slotLabel: slot.label },
+    args: { slotId: slot.id, slotLabel: label },
   })
   if (!ok) {
-    addMessage('system', '취소했어요. 저장하지 않았어요.')
+    addMessage('system', T('write.pickupCancelled'))
     return
   }
   const r = await api('/api/site-actions/confirm_pickup_time', {
@@ -494,8 +630,8 @@ async function confirmPickup(slot) {
     sessionId: state.sessionId,
   })
   if (r.json?.ok) {
-    addMessage('system', `저장했어요: ${r.json.pickup.label} 수령 예정. 이제 어머니께 보낼 안내 문자를 만들어 볼까요?`)
-    const b = el('button', '', '안내 문자 초안 만들기')
+    addMessage('system', T('write.pickupSaved', { label: slotLabel(r.json.pickup) }))
+    const b = el('button', '', T('action.makeNote'))
     b.type = 'button'
     b.addEventListener('click', noteDraft)
     const last = $('chat').lastElementChild
@@ -504,7 +640,7 @@ async function confirmPickup(slot) {
     if (last) last.appendChild(b)
     await refreshAll()
   } else {
-    addMessage('error', `저장하지 못했어요: ${friendly(r.json?.error)}`)
+    addMessage('error', T('write.pickupFailed', { error: friendly(r.json?.error) }))
   }
 }
 
@@ -512,36 +648,45 @@ async function noteDraft() {
   if (state.busy) return
   const cs = state.careState
   const pickup = cs?.pickupConfirmed
-  const payload = {}
+  const payload = {
+    parentLabel: cs.parent.label,
+    parentLabelEn: cs.parent.labelEn || 'Mother',
+    pharmacyName: cs.pharmacy.name,
+    pharmacyNameEn: cs.pharmacy.nameEn || 'Sunshine Pharmacy',
+    dateLabel: cs.schedule.nextRefillLabel,
+    dateLabelEn: cs.schedule.nextRefillLabelEn || cs.schedule.nextRefillLabel,
+  }
   if (pickup) {
-    payload.parentLabel = cs.parent.label
-    payload.dateLabel = cs.schedule.nextRefillLabel
     payload.slotLabel = pickup.label
-    payload.pharmacyName = cs.pharmacy.name
+    payload.slotLabelEn = pickup.labelEn || pickup.label
   } else if (state.lastFacts?.slots?.length) {
-    payload.parentLabel = cs.parent.label
-    payload.dateLabel = state.lastFacts.nextRefillLabel || cs.schedule.nextRefillLabel
     payload.slotLabel = state.lastFacts.slots[0].label
-    payload.pharmacyName = cs.pharmacy.name
+    payload.slotLabelEn = state.lastFacts.slots[0].labelEn || state.lastFacts.slots[0].label
+    payload.dateLabel = state.lastFacts.nextRefillLabel || cs.schedule.nextRefillLabel
+    payload.dateLabelEn = state.lastFacts.nextRefillLabelEn || cs.schedule.nextRefillLabelEn || payload.dateLabel
   }
   const r = await api('/api/note', payload)
   if (!r.json?.ok) {
-    addMessage('error', `초안을 만들지 못했어요: ${friendly(r.json?.error)}`)
+    addMessage('error', T('write.noteDraftFailed', { error: friendly(r.json?.error) }))
     return
   }
   const text = r.json.text
-  const bubble = addReplyBubble('note_writer · 돌봄 도우미', location.host, 'session', `${text}\n\n(아직 저장 전 초안이에요. 저장하려면 확인 카드가 한 번 더 나와요.)`)
-  const b = el('button', '', '보호자 메모로 저장')
+  const shown =
+    state.lang === 'en' && r.json.textEn
+      ? `${text}\n${T('note.gloss')} ${r.json.textEn}\n\n${T('note.pending')}`
+      : `${text}\n\n${T('note.pending')}`
+  const bubble = addReplyBubble(T('note.writerLabel'), location.host, 'session', shown)
+  const b = el('button', '', T('action.saveNote'))
   b.type = 'button'
   b.addEventListener('click', async () => {
     const ok = await confirmWrite({
-      title: '보호자 메모로 저장할까요?',
-      sub: '부모님께 보낼 안내 문자 초안을 이 대시보드의 보호자 메모에 저장해요.',
+      title: T('write.noteTitle'),
+      sub: T('write.noteSub'),
       actionName: 'save_guardian_note',
       args: { text },
     })
     if (!ok) {
-      addMessage('system', '취소했어요. 저장하지 않았어요.')
+      addMessage('system', T('write.pickupCancelled'))
       return
     }
     const save = await api('/api/site-actions/save_guardian_note', {
@@ -550,10 +695,10 @@ async function noteDraft() {
       sessionId: state.sessionId,
     })
     if (save.json?.ok) {
-      addMessage('system', '보호자 메모에 저장했어요.')
+      addMessage('system', T('write.noteSaved'))
       await refreshAll()
     } else {
-      addMessage('error', `저장하지 못했어요: ${friendly(save.json?.error)}`)
+      addMessage('error', T('write.noteFailed', { error: friendly(save.json?.error) }))
     }
   })
   bubble.actions.append(b)
@@ -569,14 +714,102 @@ function originOf(kind) {
 }
 
 async function handleFreeText(text) {
-  const t = text.trim()
-  if (!t) return
-  addMessage('user', t)
-  if (/의원|처방|진료|의사|clinic|doctor/i.test(t)) return clinicCheck()
-  if (/약국|상호작용|함께|같이|먹어도|interaction|pharmacy/i.test(t)) return pharmacyInteraction()
-  if (/수령|조제|픽업|받을\s*수|시간|refill|pickup/i.test(t)) return refillSlots()
-  if (/문자|안내|메시지|메모|초안|note/i.test(t)) return noteDraft()
-  addMessage('system', '이렇게 말해 보세요: “어머니 새 약 상호작용 확인해 줘”, “의원에도 처방 확인 부탁해”, “수령 가능한 시간 알려 줘”, “어머니께 보낼 안내 문자 만들어 줘”.')
+  const value = text.trim()
+  if (!value) return
+  addMessage('user', value)
+  if (/의원|처방|진료|의사|clinic|doctor|prescri/i.test(value)) return clinicCheck()
+  if (/약국|상호작용|함께|같이|먹어도|interaction|pharmacy|together|safe to take|side effect/i.test(value)) {
+    return pharmacyInteraction()
+  }
+  if (/수령|조제|픽업|받을\s*수|시간|refill|pickup|pick up|slot|available/i.test(value)) return refillSlots()
+  if (/문자|안내|메시지|메모|초안|note|message|draft/i.test(value)) return noteDraft()
+  addMessage('system', T('chat.fallback'))
+}
+
+// ---------------------------------------------------------------------------
+// security demo: integrity + prompt injection
+// ---------------------------------------------------------------------------
+async function verifyIntegrityNow(manual = false) {
+  if (state.busy) return
+  setBusy(true)
+  try {
+    const res = await api('/api/integrity')
+    if (res.json?.ok) {
+      state.integrity = res.json
+      renderIntegrity()
+      if (manual) {
+        const okCount = res.json.artifacts.filter((a) => a.ok).length
+        if (res.json.verified) {
+          addMessage('system', T('integrity.reverified', { ok: okCount, total: res.json.artifacts.length }))
+        } else {
+          addMessage('error', T('integrity.failed'))
+        }
+      }
+    } else if (manual) {
+      addMessage('error', T('integrity.failed'))
+    }
+  } finally {
+    setBusy(false)
+  }
+}
+
+async function runTamperSimulation() {
+  if (state.busy) return
+  setBusy(true)
+  try {
+    addMessage('system', T('tamper.intro'))
+    const r = await api('/api/integrity/tamper-simulate', {
+      sessionId: state.sessionId,
+      site: 'pharmacy',
+      artifact: 'manifest',
+    })
+    const j = r.json || {}
+    if (j.blocked) {
+      addMessage(
+        'error',
+        T('tamper.blocked', {
+          artifact: j.artifact,
+          expected: String(j.expectedSha256 || '').slice(0, 12),
+          actual: String(j.actualSha256 || '').slice(0, 12),
+          audit: j.auditSeq,
+        }),
+      )
+      const note = $('integrityNote')
+      note.hidden = false
+      note.textContent = T('tamper.note', { artifact: j.artifact })
+    } else {
+      addMessage('error', T('tamper.notBlocked'))
+    }
+    await refreshAll()
+  } finally {
+    setBusy(false)
+  }
+}
+
+async function runInjectionDemo() {
+  if (state.busy) return
+  setBusy(true)
+  try {
+    addMessage('system', T('injection.intro'))
+    const r = await api('/api/injection/simulate', { sessionId: state.sessionId, lang: state.lang })
+    const j = r.json || {}
+    if (j.hiddenInstruction) addMessage('system', T('injection.hidden', { text: j.hiddenInstruction }))
+    if (j.blocked) {
+      addMessage(
+        'error',
+        T('injection.blocked', {
+          denied: (j.denied || []).join(', '),
+          allowed: (j.allowedFields || []).join(', '),
+          audit: j.auditSeq,
+        }),
+      )
+    } else {
+      addMessage('error', T('injection.notBlocked'))
+    }
+    await refreshAll()
+  } finally {
+    setBusy(false)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -604,6 +837,12 @@ $('btnPharmacy').addEventListener('click', () => pharmacyInteraction())
 $('btnClinic').addEventListener('click', () => clinicCheck())
 $('btnRefill').addEventListener('click', () => refillSlots())
 $('btnNote').addEventListener('click', () => noteDraft())
+$('btnVerifyIntegrity').addEventListener('click', () => verifyIntegrityNow(true))
+$('btnTamper').addEventListener('click', () => runTamperSimulation())
+$('btnInjection').addEventListener('click', () => runInjectionDemo())
+for (const b of document.querySelectorAll('[data-lang-btn]')) {
+  b.addEventListener('click', () => setLang(b.getAttribute('data-lang-btn')))
+}
 $('chatForm').addEventListener('submit', (e) => {
   e.preventDefault()
   const text = $('chatInput').value
@@ -622,15 +861,19 @@ $('resetSession').addEventListener('click', async () => {
   state.lastFacts = null
   state.lastHop = null
   $('chat').innerHTML = ''
-  addMessage('system', '세션을 초기화했어요. 허용 기록은 모두 지워졌고, 다른 사이트는 다시 동의를 받습니다.')
+  addMessage('system', T('chat.resetDone'))
+  $('integrityNote').hidden = true
   await refreshAll()
 })
 
 async function main() {
+  initLang()
+  applyLanguage()
   await initSession()
   loadByok()
   const linksRes = await api('/links.json')
   state.links = linksRes.json
+  renderIntegrity()
   await refreshAll()
 }
 main()
