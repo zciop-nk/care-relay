@@ -12,80 +12,99 @@
     <div class="brand">
       <div class="mark" aria-hidden="true">돌</div>
       <div>
-        <h1>돌봄 릴레이 · 보호자 대시보드</h1>
-        <small>Care Relay — Guardian dashboard · Open Agentic Web MVP Profile 0.3</small>
+        <h1 data-i18n="brand.title">돌봄 릴레이 · 보호자 대시보드</h1>
+        <small data-i18n="brand.sub">Care Relay — Guardian dashboard · Open Agentic Web MVP Profile 0.3</small>
       </div>
     </div>
     <div class="header-tools">
-      <span class="pill" id="sessionPill">세션 준비 중…</span>
-      <button class="ghost" id="resetSession" type="button">세션 초기화</button>
+      <div class="lang-switch" role="group" aria-label="언어" id="langSwitch">
+        <button class="lang-btn" type="button" data-lang-btn="ko">한국어</button>
+        <button class="lang-btn" type="button" data-lang-btn="en">EN</button>
+      </div>
+      <span class="pill" id="sessionPill" data-i18n="session.connecting">세션 준비 중…</span>
+      <button class="ghost" id="resetSession" type="button" data-i18n="session.reset">세션 초기화</button>
     </div>
   </header>
 
-  <p class="demo-flag">합성 데모 · 모든 인물·약·날짜·주소는 가상입니다. 의학적 조언이 아닙니다. 모든 외부 요청은 동의 카드로 먼저 여쭤봐요.</p>
+  <p class="demo-flag" data-i18n="flag.demo">합성 데모 · 모든 인물·약·날짜·주소는 가상입니다. 의학적 조언이 아닙니다. 모든 외부 요청은 동의 카드로 먼저 여쭤봐요.</p>
 
   <main class="layout">
     <section class="col-main">
-      <div class="section-title">어머니(김순자 · 72, 가상)의 지금 복용약</div>
-      <div class="card" id="medsCard"><div class="empty">복용약을 불러오는 중…</div></div>
+      <div class="section-title" data-i18n="section.meds">어머니(김순자 · 72, 가상)의 지금 복용약</div>
+      <div class="card" id="medsCard"><div class="empty">…</div></div>
 
-      <div class="section-title">무엇을 도와드릴까요? (사이트마다 동의 카드가 한 장씩)</div>
+      <div class="section-title" data-i18n="section.quick">무엇을 도와드릴까요? (사이트마다 동의 카드가 한 장씩)</div>
       <div class="quick-grid">
         <button class="action primary" id="btnPharmacy" type="button">
-          <span>햇살약국에 복약 상호작용 확인 요청<span class="sub">새 처방 이부프로펜 ↔ 현재 복용약 · 연결 대상 <code>pharmacy</code></span></span>
+          <span><span data-i18n="action.pharmacy.title">햇살약국에 복약 상호작용 확인 요청</span><span class="sub"><span data-i18n="action.pharmacy.sub">새 처방 이부프로펜 ↔ 현재 복용약 · 연결 대상</span> <code>pharmacy</code></span></span>
           <span aria-hidden="true">→</span>
         </button>
         <button class="action" id="btnClinic" type="button">
-          <span>푸른동네의원에 처방·복약 지도 확인 요청<span class="sub">다른 사이트 = 다른 동의 카드 · 연결 대상 <code>clinic</code></span></span>
+          <span><span data-i18n="action.clinic.title">푸른동네의원에 처방·복약 지도 확인 요청</span><span class="sub"><span data-i18n="action.clinic.sub">다른 사이트 = 다른 동의 카드 · 연결 대상</span> <code>clinic</code></span></span>
           <span aria-hidden="true">→</span>
         </button>
         <button class="action" id="btnRefill" type="button">
-          <span>다음 조제 날짜 · 수령 가능 시간 확인<span class="sub">햇살약국 · 승인 후 조제일과 수령 슬롯을 제안</span></span>
+          <span><span data-i18n="action.refill.title">다음 조제 날짜 · 수령 가능 시간 확인</span><span class="sub" data-i18n="action.refill.sub">햇살약국 · 승인 후 조제일과 수령 슬롯을 제안</span></span>
           <span aria-hidden="true">→</span>
         </button>
         <button class="action" id="btnNote" type="button">
-          <span>어머니께 보낼 안내 문자 초안<span class="sub">note_writer · 저장할 때 한 번 더 확인</span></span>
+          <span><span data-i18n="action.note.title">어머니께 보낼 안내 문자 초안</span><span class="sub" data-i18n="action.note.sub">note_writer · 저장할 때 한 번 더 확인</span></span>
           <span aria-hidden="true">→</span>
         </button>
       </div>
 
-      <div class="section-title">대화</div>
+      <div class="section-title" data-i18n="section.chat">대화</div>
       <div class="card chat-card">
         <div id="chat" class="chat" aria-live="polite">
-          <div class="msg system">돌봄 도우미예요. 위 버튼을 누르거나 아래에 “아빠 약 상호작용 확인해 줘”처럼 말해 보세요. 다른 사이트에 연결하기 전에 항상 동의 카드를 먼저 보여 드려요.</div>
+          <div class="msg system" data-i18n="chat.welcome">돌봄 도우미예요. 위 버튼을 누르거나 아래에 “어머니 새 약 상호작용 확인해 줘”처럼 말해 보세요. 다른 사이트에 연결하기 전에 항상 동의 카드를 먼저 보여 드려요.</div>
         </div>
         <form id="chatForm" class="chat-form">
-          <input type="text" id="chatInput" placeholder="예) 어머니 새 약 상호작용 확인해 줘 · 의원에도 확인해 줘 · 수령 시간 알려 줘" autocomplete="off" />
-          <button class="primary" id="chatSend" type="submit">보내기</button>
+          <input type="text" id="chatInput" data-i18n-placeholder="chat.placeholder" placeholder="예) 어머니 새 약 상호작용 확인해 줘 · 의원에도 확인해 줘 · 수령 시간 알려 줘" autocomplete="off" />
+          <button class="primary" id="chatSend" type="submit" data-i18n="chat.send">보내기</button>
         </form>
       </div>
     </section>
 
     <aside class="col-side">
-      <div class="section-title">이 대화(세션)에서 허용한 사이트</div>
-      <div class="card" id="consentsCard"><div class="empty">아직 허용한 사이트가 없어요.</div></div>
+      <div class="section-title" data-i18n="section.consents">이 대화(세션)에서 허용한 사이트</div>
+      <div class="card" id="consentsCard"><div class="empty" data-i18n="consents.empty">아직 허용한 사이트가 없어요.</div></div>
 
-      <div class="section-title">BYOK · 내 LLM 설정 (선택)</div>
-      <div class="card byok">
-        <label class="check"><input type="checkbox" id="byokUse" /> 승인된 응답을 내 LLM으로 다듬기</label>
-        <div class="field"><label for="byokUrl">Router base URL</label><input type="text" id="byokUrl" placeholder="https://api.openai.com/v1" /></div>
-        <div class="field"><label for="byokModel">Model</label><input type="text" id="byokModel" placeholder="gpt-4o-mini" /></div>
-        <div class="field"><label for="byokKey">API key (이 브라우저 세션에만 보관)</label><input type="password" id="byokKey" placeholder="sk-…" autocomplete="off" /></div>
-        <div class="hint">키는 서버·매니페스트·감사 로그에 전송되지 않고, 선택한 router로만 전송됩니다. 비워 두면 내장 규칙 엔진이 그대로 동작해요.</div>
+      <div class="section-title" data-i18n="section.security">보안 데모 · 무결성 & 프롬프트 인젝션</div>
+      <div class="card security-card">
+        <div class="integrity-head">
+          <span class="badge" id="integrityBadge">—</span>
+          <span class="audit-total" id="integritySummary"></span>
+        </div>
+        <ol class="integrity-list" id="integrityList"></ol>
+        <div class="security-actions">
+          <button class="ghost" id="btnVerifyIntegrity" type="button" data-i18n="security.verify">무결성 다시 검증</button>
+          <button class="warn" id="btnTamper" type="button" data-i18n="security.tamper">변조 시뮬레이션 (fail-closed 차단)</button>
+          <button class="warn" id="btnInjection" type="button" data-i18n="security.injection">프롬프트 인젝션 · sly_data 유출 차단 시연</button>
+        </div>
+        <div class="integrity-note" id="integrityNote" hidden></div>
       </div>
 
-      <div class="section-title">동의 · 요청 기록 (감사 로그)</div>
+      <div class="section-title" data-i18n="section.byok">BYOK · 내 LLM 설정 (선택)</div>
+      <div class="card byok">
+        <label class="check"><input type="checkbox" id="byokUse" /> <span data-i18n="byok.use">승인된 응답을 내 LLM으로 다듬기</span></label>
+        <div class="field"><label for="byokUrl" data-i18n="byok.url">Router base URL</label><input type="text" id="byokUrl" placeholder="https://api.openai.com/v1" /></div>
+        <div class="field"><label for="byokModel" data-i18n="byok.model">Model</label><input type="text" id="byokModel" placeholder="gpt-4o-mini" /></div>
+        <div class="field"><label for="byokKey" data-i18n="byok.key">API key (이 브라우저 세션에만 보관)</label><input type="password" id="byokKey" placeholder="sk-…" autocomplete="off" /></div>
+        <div class="hint" data-i18n="byok.hint">키는 서버·매니페스트·감사 로그에 전송되지 않고, 선택한 router로만 전송됩니다. 비워 두면 내장 규칙 엔진이 그대로 동작해요.</div>
+      </div>
+
+      <div class="section-title" data-i18n="section.audit">동의 · 요청 기록 (감사 로그)</div>
       <div class="card audit-card">
         <div class="audit-head">
           <span class="badge" id="chainBadge">—</span>
           <span class="audit-total" id="auditTotal"></span>
         </div>
-        <ol class="audit-list" id="auditList"><li class="empty">아직 기록이 없어요.</li></ol>
+        <ol class="audit-list" id="auditList"><li class="empty" data-i18n="audit.empty">아직 기록이 없어요.</li></ol>
       </div>
     </aside>
   </main>
 
-  <p class="foot">
+  <p class="foot" data-i18n-html="foot.text">
     이 대시보드는 <code>&lt;care-consent-card&gt;</code> 웹 컴포넌트를 사용합니다. 각 카드는 연결 대상 <b>origin</b>, <b>목적</b>,
     보내는 요청 원문(140자 + 전체 보기), 파트너가 <b>읽는 항목</b>, <b>공유하지 않는 항목</b>을 보여줍니다.
     승인은 이 세션 · 그 origin에만 기억되며, 다른 사이트로 넘어가면 다시 동의를 받습니다.
@@ -98,15 +117,15 @@
 <!-- Browser confirmation for same-origin writes -->
 <div id="confirmModal" class="modal-overlay" hidden>
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="kicker">✋ 이 대시보드에 저장할까요?</div>
-    <h2 id="confirmTitle">쓰기 확인</h2>
+    <div class="kicker" data-i18n="modal.kicker">✋ 이 대시보드에 저장할까요?</div>
+    <h2 id="confirmTitle" data-i18n="modal.title">쓰기 확인</h2>
     <p class="modal-sub" id="confirmSub"></p>
-    <div class="kv"><span>대상</span><code id="confirmDest"></code></div>
-    <div class="kv"><span>동작</span><code id="confirmAction"></code></div>
+    <div class="kv"><span data-i18n="modal.dest">대상</span><code id="confirmDest"></code></div>
+    <div class="kv"><span data-i18n="modal.action">동작</span><code id="confirmAction"></code></div>
     <pre id="confirmArgs" class="args"></pre>
     <div class="modal-actions">
-      <button class="primary" id="confirmYes" type="button">확인 — 저장해요</button>
-      <button id="confirmNo" type="button">취소</button>
+      <button class="primary" id="confirmYes" type="button" data-i18n="modal.confirm">확인 — 저장해요</button>
+      <button id="confirmNo" type="button" data-i18n="modal.cancel">취소</button>
     </div>
   </section>
 </div>

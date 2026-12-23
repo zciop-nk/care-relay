@@ -26,5 +26,14 @@
   "actions": [
     "clinic_request_prescriber_check"
   ],
+  "integrity": {
+    "algorithm": "sha256",
+    "canonicalization": "sorted-keys-json-v1",
+    "pinned_in": "sites/guardian/integrity.json",
+    "sha256": {
+      "agent-manifest.json": "352d057c11c86ed273d256e8e1120e71b63e04627e9c0e236212cf837cb98265",
+      "care_clinic.network.json": "cdaf13081a7f3e5e1edb18c72b362ef3d9c9b102a1291a17e32aac0ce2c79dfb"
+    }
+  },
   "generated_by": "scripts/build-networks.mjs"
 }

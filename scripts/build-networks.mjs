@@ -1,10 +1,12 @@
-// Validate the three published agentic sites and write each site's
-// .well-known/agentic-web.json discovery summary.
+// Validate the three published agentic sites, write each site's
+// .well-known/agentic-web.json discovery summary, and pin the SHA-256 of every
+// agent-manifest.json / *.network.json in sites/guardian/integrity.json.
 //   npm run build:networks
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ACTION_ENDPOINTS } from '../shared/agents.mjs'
+import { INTEGRITY_ARTIFACTS, createIntegrityRecord, hashJson } from '../shared/integrity.mjs'
 import { validateAgentManifest, validateNetworkDefinition } from '../shared/policy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,6 +36,7 @@ for (const site of SITES) {
   const vm = validateAgentManifest(manifest)
   if (!vm.ok) errors.push(...vm.errors)
 
+  const sha256 = { 'agent-manifest.json': await hashJson(manifest) }
   for (const net of manifest.networks || []) {
     const hoconPath = resolve(dir, net.hocon)
     if (!hoconPath.startsWith(resolve(dir))) {
@@ -51,6 +54,7 @@ for (const site of SITES) {
       errors.push(`invalid_network_json:${net.name}`)
       continue
     }
+    sha256[basename(net.hocon)] = await hashJson(doc)
     const vn = validateNetworkDefinition(doc, net.front_man || net.name)
     if (!vn.ok) errors.push(...vn.errors.map((e) => `${net.name}:${e}`))
     for (const t of doc.tools || []) {
@@ -79,6 +83,12 @@ for (const site of SITES) {
     peer_policy: manifest.peer_policy,
     sly_data: manifest.sly_data ?? { default: 'deny' },
     actions: manifest.actions?.agentTools || [],
+    integrity: {
+      algorithm: 'sha256',
+      canonicalization: 'sorted-keys-json-v1',
+      pinned_in: 'sites/guardian/integrity.json',
+      sha256,
+    },
     generated_by: 'scripts/build-networks.mjs',
   }
   writeFileSync(join(wkDir, 'agentic-web.json'), JSON.stringify(summary, null, 2) + '\n')
@@ -90,4 +100,13 @@ if (!allOk) {
   console.error('network validation failed')
   process.exit(1)
 }
+
+// Pin every published manifest and network definition for fail-closed integrity checks.
+const provided = {}
+for (const artifact of INTEGRITY_ARTIFACTS) {
+  provided[artifact.key] = JSON.parse(readFileSync(join(root, 'sites', artifact.site, artifact.file), 'utf8'))
+}
+const integrityRecord = await createIntegrityRecord(provided)
+writeFileSync(join(root, 'sites', 'guardian', 'integrity.json'), JSON.stringify(integrityRecord, null, 2) + '\n')
+console.log(`✓ integrity: pinned ${INTEGRITY_ARTIFACTS.length} artifacts → sites/guardian/integrity.json`)
 console.log(`validated ${results.length} sites and wrote .well-known/agentic-web.json`)
